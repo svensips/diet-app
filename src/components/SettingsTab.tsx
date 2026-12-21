@@ -10,7 +10,10 @@ const TIMES = [0, 15, 30, 45, 60];
 
 const flip = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
-export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOnline }: {
+/** Seconds until the first and the last meal. */
+export interface LastRun { first: number; total: number }
+
+export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOnline, lastRun, model }: {
   onChange: (patch: Partial<Settings>) => void;
   onDelete: () => void;
   code: string;
@@ -18,6 +21,9 @@ export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOn
   /** Opened inside Claude, so no access code is needed. */
   inClaude: boolean;
   keptOnline: boolean;
+  lastRun: LastRun | null;
+  /** The model that wrote last, or null when Claude used another one than asked. */
+  model: string | null | undefined;
 }) {
   const { t, settings } = useApp();
   const [avoid, setAvoid] = useState('');
@@ -42,7 +48,12 @@ export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOn
             <Segmented label={t('speed')} value={settings.speed} onChange={(speed) => onChange({ speed })}
               options={[{ value: 'normal', label: t('normal') }, { value: 'fastest', label: t('fastest') }]} />
           </div>
-          <p className="footnote">{t('speedNote')}</p>
+          <p className="footnote">
+            {t('speedNote')}
+            {lastRun && ` ${t('lastRun', { first: lastRun.first, total: lastRun.total })}`}
+            {model && ` ${t('lastModel', { x: model.replace(/^claude-(\w)(\w*)-(\d+)-(\d+).*$/, (_, a: string, b: string, n: string, m: string) => `Claude ${a.toUpperCase()}${b} ${n}.${m}`) })}`}
+            {model === null && ` ${t('otherModel')}`}
+          </p>
           <p className="footnote">{t('account')}</p>
         </section>
       ) : <Connection code={code} onCode={onCode} />}

@@ -76,7 +76,7 @@ describe('finishing a meal', () => {
     expect(finish(meal, request({}, settings)).problems.join()).toContain(problem);
   });
   it('keeps sauces close to their amount and lets the rest change more', () => {
-    const { meal } = finish(raw({ ingredients: [...written().ingredients, [null, 'soy sauce', 20, 6, 0, 8, ['soy']], [null, 'potato', 400, 17, 0.1, 2, []]] }), request());
+    const { meal } = finish(raw({ ingredients: [...written().ingredients, [null, 'soy sauce', 20, 6, 0, 8, ['soy']], [null, 'potato', 100, 17, 0.1, 2, []]] }), request());
     const grams = Object.fromEntries(meal.ingredients.map((i) => [i.name, i.grams]));
     expect(grams['soy sauce']).toBeGreaterThanOrEqual(14);
     expect(grams['soy sauce']).toBeLessThanOrEqual(28);
@@ -119,7 +119,34 @@ describe('creating meals', () => {
       return seen;
     };
     expect(await run(mild, hot, written({ name: 'Hotter', spice: 3 }))).toEqual(['Hot', 'Hotter']);
+    expect(await run(written({ name: 'Medium', spice: 2 }), hot)).toEqual(['Medium', 'Hot']);
     expect(await run(mild, hot)).toEqual(['Hot', 'Mild']);
+  });
+  it('asks for more meals in two requests at once, and names what is being written', async () => {
+    const claude = writer([written({ name: 'A' }), written({ name: 'B' })], [written({ name: 'C' }), written({ name: 'D' })]);
+    const seen: string[] = [];
+    await createMeals(claude.write, request({}, { mealCount: 3 }), (m) => seen.push(String(m.name)));
+    expect(seen).toEqual(['A', 'B', 'C']);
+    expect(claude.calls.map((c) => c.content.slice(0, 13))).toEqual(['Write 2 meals', 'Write 2 meals']);
+
+    const names: string[][] = [];
+    await createMeals(async ({ onPart, onObject }) => {
+      onPart!('{"name":"Chi');
+      onPart!('{"name":"Chi \\"x\\"","min');
+      onObject(written());
+      onPart!('');
+    }, request(), none, undefined, (n) => names.push(n));
+    expect(names).toEqual([['Chi "x"'], []]);
+  });
+  it('keeps what one request wrote when the other fails, without asking again', async () => {
+    const claude = writer(new PlannerError('busy'), [written()]);
+    const result = await createMeals(claude.write, request({}, { mealCount: 3 }), none);
+    expect(result.ok && result.meals).toHaveLength(1);
+    expect(claude.calls).toHaveLength(2);
+  });
+  it('moves the amounts further when nothing else fits', () => {
+    const much = finish(raw(withRice(180)), request());
+    expect(much.problems).toEqual([]);
   });
   it('sends a miss back once with the reason', async () => {
     const claude = writer([bad], [written()]);
@@ -140,7 +167,7 @@ describe('creating meals', () => {
     const stop = new AbortController();
     const result = await createMeals(claude.write, request({}, { mealCount: 3 }), () => stop.abort(), stop.signal);
     expect(result.ok && result.meals).toHaveLength(1);
-    expect(claude.calls).toHaveLength(1);
+    expect(claude.calls).toHaveLength(2);
   });
 });
 

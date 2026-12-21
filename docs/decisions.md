@@ -2,13 +2,22 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-21: Less waiting for elaborate and hot meals
+
+At the highest levels, meals took very long. Meals that were not exactly the asked level were held back until the end, and elaborate meals often missed the ranges, which meant a second full round. In a test with six typical elaborate meals and 60 combinations of ranges, only 32% could be made to fit. Now:
+
+- A meal one step off is shown at once.
+- The amounts may move further when nothing fits, which raised that 32% to 61%. Many of the remaining combinations are impossible, such as a rice dish with 10 g of carbs.
+- For three or more meals there are two requests side by side, each with its own cuisines. More would wait their turn, because the platform runs only a couple at once.
+- Normal names Claude Sonnet and Fastest names Claude Haiku, as the user chose. If a plan lacks the model, the platform picks another one, and Settings says so.
+
 ## 2026-12-21: Seasonings are listed apart from ingredients
 
 The first recipes were bland. Claude was told to add only what the nutrition needed, and nothing asked for flavour. Herbs and spices now have their own list with kitchen measures, because "0.8 g cumin" helps nobody and counting them would only cost time. Everything with real nutrition or an allergen stays an ingredient in grams.
 
 ## 2026-12-21: The app counts complexity, Claude rates spiciness
 
-A score that repeats the request says nothing. Complexity is the number of ingredients and seasonings, which the app can count. How hot a dish is depends on the kind and amount of chilli, so Claude judges that. Meals of the wrong level are kept in reserve instead of sent back, because a correction round would double the wait.
+A score that repeats the request says nothing. Complexity is the number of ingredients and seasonings, which the app can count. How hot a dish is depends on the kind and amount of chilli, so Claude judges that. Meals far from the asked level are kept in reserve instead of sent back, because a correction round would double the wait.
 
 ## 2026-12-21: Ranges have two ends
 

@@ -59,7 +59,7 @@ Unwanted ingredients have no amount and do not move the sliders. They are a pref
 
 ### Meals and cooking
 
-- Create meals returns the number of meals chosen in Settings, three by default. They appear one by one, as soon as each is ready. The top result is the one Claude recommends most.
+- Create meals returns the number of meals chosen in Settings, three by default. They appear one by one, as soon as each is ready. Until then the app counts the seconds and shows the name of each meal that is being written. The top result is the one Claude recommends most.
 - Each meal is a box with its name, calories, carbs, fat and protein, its scores for complexity and spiciness, and a small save button.
 - Opening a box shows all ingredients with amounts at once, followed by the herbs and seasoning with a kitchen measure. The recipe steps are written the first time a meal is opened or saved, and appear one by one.
 - The recipe shows one active step at a time. Completing a step moves you to the next, and a step with a waiting time has a timer.
@@ -77,7 +77,7 @@ Unwanted ingredients have no amount and do not move the sliders. They are a pref
 
 - Settings holds the starting values: Varied and Mild. The Sliders section has the same two controls. A change there stays until it is changed again, or until a new starting value is chosen in Settings.
 - A level is a target. The score on a meal shows what the meal really is: the app counts complexity, and Claude rates how hot it is.
-- A meal of another level is shown only when there are not enough meals of the asked level. With None, a spicy meal is never shown.
+- A meal one step from the asked level is shown right away with its real score. A meal further off is shown only when there are not enough others. With None, a spicy meal is never shown.
 - Every level gets seasoning, and a sauce or dressing where it fits, homemade or from a jar.
 
 ### Saved
@@ -98,7 +98,7 @@ The Saved tab lists every saved meal with its full recipe, so it opens and cooks
 | Never use | Your own list of ingredients that no recipe may contain |
 | Maximum cooking time | Leaves out longer recipes |
 | Kitchen equipment | Recipes use only what you have |
-| Recipe writer | Normal, or Fastest with a smaller Claude model |
+| Recipe writer | Normal uses Claude Sonnet, Fastest uses Claude Haiku. Shows how long the last meals took and which model wrote them |
 | Keep screen on while cooking | Stops the phone from locking during a recipe |
 | Delete my data | Clears ingredients, saved meals and settings |
 
@@ -151,7 +151,7 @@ Flipping the switch converts your ranges, so the meal you are asking for stays a
 
 ### Checking the meals
 
-Claude gives a rough weight and the nutrition of each ingredient. The app tunes the weights of what Claude added, between 0.4 and 2.5 times, and adds everything up. Sauces and other small amounts change less, between 0.7 and 1.4 times, to protect the taste. Oil, butter, sauces, sugar, cheese and nuts all count. Herbs, spices, garlic, vinegar and lemon juice are listed without nutrition, because it is too small to matter. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
+Claude gives a rough weight and the nutrition of each ingredient. The app tunes the weights of what Claude added, between 0.4 and 2.5 times, and adds everything up. Sauces and other small amounts change less, between 0.7 and 1.4 times, to protect the taste. If nothing fits, it tries once more with wider limits: 0.25 to 3 times, and 0.4 to 2 for the small amounts. Oil, butter, sauces, sugar, cheese and nuts all count. Herbs, spices, garlic, vinegar and lemon juice are listed without nutrition, because it is too small to matter. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
 
 The ingredient values themselves are Claude’s estimates unless they come from a photographed nutrition label. The app marks them as estimates.
 

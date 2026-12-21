@@ -39,8 +39,8 @@ export interface Planner {
   suggestions(): Text[];
   lookup(name: string): Promise<FoodInfo | null>;
   readPhoto(image: string): Promise<PhotoResult>;
-  /** Reports each meal as soon as it is ready. Its steps may still be empty. */
-  createMeals(request: MealRequest, onMeal: (meal: Meal) => void, signal: AbortSignal): Promise<MealsResult>;
+  /** Reports each meal as soon as it is ready. Its steps may still be empty. `onNames` gets the names of meals still being written. */
+  createMeals(request: MealRequest, onMeal: (meal: Meal) => void, signal: AbortSignal, onNames?: (names: string[]) => void): Promise<MealsResult>;
   /** Writes the steps of a meal that has none. `onSteps` gets all steps so far. */
   writeSteps(meal: Meal, settings: Settings, onSteps: (steps: Step[]) => void): Promise<Step[]>;
 }

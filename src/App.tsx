@@ -5,8 +5,9 @@ import { use } from './artifact/runtime';
 import { Ingredients } from './components/Ingredients';
 import { MealCard } from './components/MealCard';
 import { Icon, Section } from './components/parts';
-import { SettingsTab } from './components/SettingsTab';
+import { SettingsTab, type LastRun } from './components/SettingsTab';
 import { Sliders } from './components/Sliders';
+import { Waiting } from './components/Waiting';
 import { Context, type AppContext, type Draft } from './context';
 import { DEFAULT_RANGES, defaultSettings } from './domain/defaults';
 import { convertBasis, effective, floors, including, isNarrow, misses, perMacro } from './domain/nutrition';
@@ -68,10 +69,13 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const [results, setResults] = useStored<Results | null>('results', null);
   const [saved, setSaved] = useStored<Meal[]>('saved', []);
   const [progress, setProgressAll] = useStored<Record<string, number>>('progress', {});
+  /** How long the last meals took in seconds, and which model wrote them. Undefined until a request ran to its end. */
+  const [lastRun, setLastRun] = useStored<LastRun | null>('lastRun', null);
+  const [model, setModel] = useStored<string | null | undefined>('model', undefined);
   const [code, setCode] = useStored('code', '');
   const [tab, setTab] = useState<Tab>('recipes');
   /** Set while meals are being made. */
-  const [making, setMaking] = useState<{ stop: AbortController; ready: number; count: number } | null>(null);
+  const [making, setMaking] = useState<{ stop: AbortController; ready: number; count: number; names: string[]; since: number } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const writing = useRef(new Set<string>());
   const savedNow = useRef(saved);
@@ -83,7 +87,7 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const { lang } = settings;
   const [hasClaude, setHasClaude] = useState(IN_CLAUDE);
   const planner = useMemo(() => {
-    if (IN_CLAUDE) return hasClaude ? accountPlanner(lang) : examplePlanner;
+    if (IN_CLAUDE) return hasClaude ? accountPlanner(lang, setModel) : examplePlanner;
     return code ? claudePlanner(code, lang) : examplePlanner;
   }, [code, hasClaude, lang]);
 
@@ -142,15 +146,20 @@ function Main({ onDelete }: { onDelete: () => void }) {
     const signature = signatureOf(request);
     const stop = new AbortController();
     let ready = 0;
-    setMaking({ stop, ready, count: settings.mealCount });
+    const since = Date.now();
+    const seconds = () => Math.round((Date.now() - since) / 1000);
+    let firstAfter = 0;
+    setMaking({ stop, ready, count: settings.mealCount, names: [], since });
     setFailure(null);
     try {
       const result = await planner.createMeals(request, (meal) => {
         // Earlier meals make place when the first new one is there.
         const first = ready++ === 0;
+        if (first) firstAfter = seconds();
         setResults((old) => ({ basis, signature, meals: first || !old ? [meal] : [...old.meals, meal] }));
         setMaking((m) => m && { ...m, ready });
-      }, stop.signal);
+      }, stop.signal, (names) => setMaking((m) => m && { ...m, names }));
+      if (ready && !stop.signal.aborted) setLastRun({ first: firstAfter, total: seconds() });
       if (!result.ok) {
         setResults(null);
         setFailure(result);
@@ -248,9 +257,12 @@ function Main({ onDelete }: { onDelete: () => void }) {
                 {results && !making && results.signature !== signature && <p className="footnote">{t('stale')}</p>}
                 {making && <p className="sr">{t('writing')}</p>}
               </div>
+              {making && <Waiting key={making.since} since={making.since} thinking={!making.ready && !making.names.length} />}
               {shown.map((meal) => <MealCard key={meal.id} meal={meal} basis={results!.basis} />)}
               {making && Array.from({ length: Math.max(0, (open.meals ? making.count : 1) - making.ready) }, (_, n) => (
-                <div key={n} className="card meal-wait" aria-hidden="true"><i /><span><b /><b /></span></div>
+                <div key={n} className="card meal-wait"><i />{making.names[n]
+                  ? <span><strong>{making.names[n]}</strong>{t('beingWritten')}</span>
+                  : <span aria-hidden="true"><b /><b /></span>}</div>
               ))}
             </Section>
           </>
@@ -258,7 +270,7 @@ function Main({ onDelete }: { onDelete: () => void }) {
         {tab === 'saved' && (saved.length
           ? saved.map((meal) => <MealCard key={meal.id} meal={meal} basis="serving" />)
           : <div className="empty"><Icon name="saved" /><p>{t('noSaved')}</p></div>)}
-        {tab === 'settings' && <SettingsTab code={code} onCode={setCode} inClaude={IN_CLAUDE} keptOnline={keptOnline}
+        {tab === 'settings' && <SettingsTab code={code} onCode={setCode} inClaude={IN_CLAUDE} lastRun={lastRun} model={model} keptOnline={keptOnline}
           onChange={(patch) => {
             const next = { ...settings, ...patch };
             setSettings(next);

@@ -9,7 +9,7 @@ export interface SampleOptions {
   modelTier?: 'quick' | 'default' | 'complex';
 }
 export interface Sample {
-  (input: string, options?: SampleOptions): Promise<{ text: string; truncated: boolean }>;
+  (input: string, options?: SampleOptions): Promise<{ text: string; truncated: boolean; /** The named model, when it was the one that answered. */ modelApplied?: string }>;
   json(input: string, options?: SampleOptions): Promise<unknown>;
   limits(): Promise<{ images?: { maxCount: number } }>;
 }
