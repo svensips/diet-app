@@ -40,7 +40,7 @@ The app looks like a native iPhone app: system font and colours, large titles, g
 
 1. Take a photo or pick one from the phone.
 2. A pop-up shows the photo, the recognised name and an amount slider.
-3. The slider runs from 0 on the left to the package weight on the right. Claude reads that weight from the label, or guesses it and marks it as a guess.
+3. The slider runs from 0 on the left to the package weight on the right. Claude reads that weight from the label, or guesses it and marks it as a guess. The slider starts at that full weight, and follows it when you correct the weight before moving the slider.
 4. You can change the weight on the right, the name, and the amount to use.
 5. The ingredient is added only when you confirm. A 1 kg ham can go in as 150 g.
 

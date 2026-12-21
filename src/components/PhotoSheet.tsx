@@ -19,9 +19,11 @@ export function PhotoSheet(props: {
   const { result } = props;
   const food = useFood(props.planner, { name: inLang(result.name, lang), info: result, kind: result.kind });
   const [weight, setWeight] = useState(String(result.packageGrams));
-  const [use, setUse] = useState(0);
+  /** Null until the slider is moved: the whole package, also when its weight is corrected. */
+  const [use, setUse] = useState<number | null>(null);
   const max = Math.max(0, Math.min(5000, Math.round(Number(weight)) || 0));
-  const amount = Math.min(use, max);
+  const amount = Math.min(use ?? max, max);
+  const step = max > 200 ? 5 : 1;
 
   return (
     <Sheet title={t('addIngredient')} onClose={props.onClose}
@@ -42,9 +44,13 @@ export function PhotoSheet(props: {
           <label htmlFor="photo-use">{t('useAmount')} <strong>{amount} g</strong></label>
           <div className="use-row">
             <span>0</span>
-            <input id="photo-use" type="range" min="0" max={max} step={max > 200 ? 5 : 1} value={amount}
+            <input id="photo-use" type="range" min="0" max={max} step={step} value={amount}
               style={{ '--value': `${max ? (amount / max) * 100 : 0}%` } as React.CSSProperties}
-              aria-valuetext={`${amount} g`} onChange={(e) => setUse(Number(e.target.value))} />
+              aria-valuetext={`${amount} g`} onChange={(e) => {
+                const next = Number(e.target.value);
+                // Steps of 5 g can stop just short of the full package.
+                setUse(next + step > max ? max : next);
+              }} />
             <span className="weight">
               <input id="photo-weight" type="number" inputMode="numeric" min="1" max="5000" aria-label={`${t('packageWeight')} (${t('grams')})`}
                 value={weight} onChange={(e) => setWeight(e.target.value)} />g
