@@ -56,7 +56,7 @@ describe('example planner', () => {
   });
   it('explains why nothing fits', () => {
     expect(planMeals(request([add('ham', 100)], {}, { diet: 'vegan' }))).toMatchObject({ ok: false, reason: 'conflict' });
-    expect(planMeals(request([], { ranges: { carbs: 29, fat: 0, protein: 19 } }))).toMatchObject({ ok: false, reason: 'range' });
+    expect(planMeals(request([], { ranges: { carbs: 29, fat: 0, protein: 19 } }))).toMatchObject({ ok: false, reason: 'range', macro: 'fat', suggest: 'higher' });
     expect(planMeals(request([], {}, { equipment: [], diet: 'vegan' }))).toMatchObject({ ok: false, reason: 'filters' });
   });
   it('mentions every ingredient and leaves no placeholders in the steps', () => {

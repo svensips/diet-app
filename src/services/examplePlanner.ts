@@ -92,14 +92,9 @@ function writeName(template: Template, own: Own[], used: Own[]) {
 function writeSteps(template: Template, used: Map<string, Own>, own: Own[]): Step[] {
   const steps: Step[] = [];
   const mentioned = new Set<string>();
-  let previousKept = true;
-  for (const { text, timer } of template.steps) {
+  for (const { text, timer, needs } of template.steps) {
     const ids = [...text.en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
-    const present = ids.every((id) => used.has(id));
-    // A step without its own foods continues the step before it.
-    const keep = ids.length ? present : previousKept;
-    if (ids.length) previousKept = present;
-    if (!keep) continue;
+    if (![...ids, ...(needs ? [needs] : [])].every((id) => used.has(id))) continue;
     ids.forEach((id) => mentioned.add(id));
     steps.push({
       text: both((lang) => text[lang].replace(/\{(\w+)\}/g, (_, id: string) => amount(used.get(id)!, lang))),
@@ -173,8 +168,10 @@ export function planMeals(request: MealRequest): MealsResult {
   const fitting = sorted.filter((m) => misses(mealMacros(m, basis), ranges).length === 0);
   if (fitting.length) return { ok: true, meals: fitting.slice(0, settings.mealCount) };
   const nearest = sorted[0];
-  const macro = nearest ? misses(mealMacros(nearest, basis), ranges)[0] : undefined;
-  return macro ? { ok: false, reason: 'range', macro } : { ok: false, reason: 'filters' };
+  if (!nearest) return { ok: false, reason: 'filters' };
+  const macros = mealMacros(nearest, basis);
+  const macro = misses(macros, ranges)[0]!;
+  return { ok: false, reason: 'range', macro, suggest: macros[macro] > high(ranges[macro]) ? 'higher' : 'lower' };
 }
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));

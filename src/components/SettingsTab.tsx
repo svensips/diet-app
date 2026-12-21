@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import { useApp } from '../context';
+import { ALLERGENS, EQUIPMENT, type Diet, type Settings } from '../domain/types';
+import { Counter, Icon, Segmented } from './parts';
+
+const DIETS: Diet[] = ['everything', 'pescatarian', 'vegetarian', 'vegan'];
+const TIMES = [0, 15, 30, 45, 60];
+
+const flip = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
+
+export function SettingsTab({ onChange, onDelete }: { onChange: (patch: Partial<Settings>) => void; onDelete: () => void }) {
+  const { t, settings } = useApp();
+  const [avoid, setAvoid] = useState('');
+  const [sure, setSure] = useState(false);
+
+  return (
+    <div className="settings">
+      <section>
+        <h2>{t('general')}</h2>
+        <Segmented label={t('language')} value={settings.lang} onChange={(lang) => onChange({ lang })}
+          options={[{ value: 'nl', label: 'Nederlands' }, { value: 'en', label: 'English' }]} />
+        <Segmented label={t('appearance')} value={settings.appearance} onChange={(appearance) => onChange({ appearance })}
+          options={[{ value: 'system', label: t('system') }, { value: 'light', label: t('light') }, { value: 'dark', label: t('dark') }]} />
+      </section>
+
+      <section>
+        <h2>{t('newMeals')}</h2>
+        <Counter label={t('mealCount')} value={settings.mealCount} min={1} max={5} onChange={(mealCount) => onChange({ mealCount })} />
+        <Counter label={t('defaultServings')} value={settings.servings} min={1} max={8} onChange={(servings) => onChange({ servings })} />
+        <Segmented label={t('defaultBasis')} value={settings.basis} onChange={(basis) => onChange({ basis })}
+          options={[{ value: 'serving', label: t('perServing') }, { value: 'recipe', label: t('perRecipe') }]} />
+        <label className="row">
+          <span>{t('maxTime')}</span>
+          <select id="max-time" value={settings.maxMinutes} onChange={(e) => onChange({ maxMinutes: Number(e.target.value) })}>
+            {TIMES.map((m) => <option key={m} value={m}>{m ? `${m} ${t('min')}` : t('noLimit')}</option>)}
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h2>{t('food')}</h2>
+        <label className="row">
+          <span>{t('diet')}</span>
+          <select id="diet" value={settings.diet} onChange={(e) => onChange({ diet: e.target.value as Diet })}>
+            {DIETS.map((d) => <option key={d} value={d}>{t(d)}</option>)}
+          </select>
+        </label>
+        <Checks label={t('allergies')} options={ALLERGENS} value={settings.allergies} onChange={(allergies) => onChange({ allergies })} />
+        <p className="hint">{t('allergyNote')}</p>
+        <form className="never" onSubmit={(e) => {
+          e.preventDefault();
+          const name = avoid.trim();
+          if (name && !settings.neverUse.includes(name)) onChange({ neverUse: [...settings.neverUse, name] });
+          setAvoid('');
+        }}>
+          <label className="field">
+            <span>{t('neverUse')}</span>
+            <input id="never-use" type="text" autoComplete="off" placeholder={t('neverUseHint')} value={avoid} onChange={(e) => setAvoid(e.target.value)} />
+          </label>
+          <button type="submit" className="button">{t('add')}</button>
+        </form>
+        {settings.neverUse.length > 0 && (
+          <ul className="chips">
+            {settings.neverUse.map((name) => (
+              <li key={name}>
+                <button type="button" className="chip avoid-specific" aria-label={`${t('remove')}: ${name}`}
+                  onClick={() => onChange({ neverUse: flip(settings.neverUse, name) })}>
+                  <em>{t('no')}</em><span>{name}</span><Icon name="close" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2>{t('kitchen')}</h2>
+        <Checks label={t('equipment')} options={EQUIPMENT} value={settings.equipment} onChange={(equipment) => onChange({ equipment })} />
+        <label className="row">
+          <span>{t('keepAwake')}</span>
+          <input id="keep-awake" type="checkbox" className="switch" checked={settings.keepAwake} onChange={(e) => onChange({ keepAwake: e.target.checked })} />
+        </label>
+      </section>
+
+      <section>
+        <h2>{t('data')}</h2>
+        <p className="hint">{t('dataNote')}</p>
+        <button type="button" className="button danger" onClick={() => (sure ? onDelete() : setSure(true))} onBlur={() => setSure(false)}>
+          {t(sure ? 'deleteSure' : 'deleteAll')}
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function Checks<T extends (typeof ALLERGENS)[number] | (typeof EQUIPMENT)[number]>(props: {
+  label: string; options: readonly T[]; value: T[]; onChange: (value: T[]) => void;
+}) {
+  const { t } = useApp();
+  return (
+    <fieldset className="checks">
+      <legend>{props.label}</legend>
+      {props.options.map((o) => (
+        <label key={o}>
+          <input type="checkbox" checked={props.value.includes(o)} onChange={() => props.onChange(flip(props.value, o))} />
+          <span>{t(o)}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}

@@ -1,0 +1,194 @@
+# Diet app: spec and architecture
+
+## Summary and choices
+
+Version 1 turns the ingredients you have and the carbs, fat and protein you want into a few meals you can cook step by step. Claude reads ingredient photos and writes the recipes. The app itself adds up the nutrition and checks every meal against your ranges.
+
+These choices were confirmed on 21 December 2026.
+
+| Topic | Choice |
+| --- | --- |
+| Device | A web app first, designed for iPhone and added to the home screen. A real iPhone app follows in a later version |
+| Users | One person for now. Saved data and settings belong to a user from the start, so more people can be added later |
+| Sliders | A switch sets whether the ranges are per serving or for the whole recipe |
+| Ingredient amounts | The amount you add is the total that goes into the recipe |
+| Use of your ingredients | Every meal uses every wanted ingredient, in the amount you set |
+| Other ingredients | Claude may add ingredients you did not list. With no ingredients added, it picks popular meals that fit the ranges |
+| Language | Dutch and English, chosen in Settings |
+
+## Screens and behaviour
+
+A bottom menu has three tabs, with Settings next to **Recipes** and **Saved**. The Recipes tab holds three sections, from top to bottom: Ingredients, Sliders and Meals. Tapping a section’s title minimizes or maximizes it.
+
+| Section | Minimized | Maximized |
+| --- | --- | --- |
+| Ingredients | The first line of ingredients | All ingredients, wrapping onto new lines like text |
+| Sliders | The three chosen ranges and the calories | Three adjustable sliders and the calories |
+| Meals | The top result | All results |
+
+The **Create meals** button sits between Sliders and Meals and stays visible when either is minimized.
+
+### Adding an ingredient by hand
+
+1. Type a name and choose wanted or unwanted.
+2. For a wanted ingredient, enter the amount in grams.
+3. Claude looks up its nutrition and marks it as specific or generic. One tap changes that mark if it is wrong.
+
+### Adding an ingredient by photo
+
+1. Take a photo or pick one from the phone.
+2. A pop-up shows the photo, the recognised name and an amount slider.
+3. The slider runs from 0 on the left to the package weight on the right. Claude reads that weight from the label, or guesses it and marks it as a guess.
+4. You can change the weight on the right, the name, and the amount to use.
+5. The ingredient is added only when you confirm. A 1 kg ham can go in as 150 g.
+
+### Telling ingredients apart
+
+Colour shows the type, and a short word repeats it for anyone who cannot rely on colour.
+
+| Type | Colour | Example label | Effect on meals |
+| --- | --- | --- | --- |
+| Wanted, specific | Green | cottage cheese 200 g | Every meal uses this product |
+| Wanted, generic | Blue | any fish 150 g | Every meal uses some kind of fish |
+| Unwanted, specific | Red | no coriander | No meal uses it |
+| Unwanted, generic | Orange | no nuts | No meal uses anything in that group |
+
+Unwanted ingredients have no amount and do not move the sliders. They are a preference, not an allergy safeguard, because Claude can miss a hidden ingredient.
+
+### Meals and cooking
+
+- Create meals returns the number of meals chosen in Settings, three by default. The top result is the one closest to the middle of your ranges.
+- Each meal is a box with its name, calories, carbs, fat and protein, and a small save button.
+- Opening a box shows all ingredients with amounts, then the recipe.
+- The recipe shows one active step at a time. Completing a step moves you to the next, and a step with a waiting time has a timer.
+- Your place in a recipe is kept if you leave and come back.
+- If you change ingredients or sliders afterwards, the old meals stay but are marked as out of date.
+
+### Saved
+
+The Saved tab lists every saved meal with its full recipe, so it opens and cooks the same way without asking Claude again. Tapping the save button again removes the meal, with an undo.
+
+### Settings
+
+| Setting | What it does |
+| --- | --- |
+| Language | Dutch or English, for the app and new recipes |
+| Appearance | Light, dark, or the same as the phone |
+| Default servings and range type | The starting point for new meals |
+| Number of meals | How many options Create meals returns, from 1 to 5 |
+| Diet | Everything, pescatarian, vegetarian or vegan |
+| Allergies | Always avoided, without adding them each time |
+| Never use | Your own list of ingredients that no recipe may contain |
+| Maximum cooking time | Leaves out longer recipes |
+| Kitchen equipment | Recipes use only what you have |
+| Keep screen on while cooking | Stops the phone from locking during a recipe |
+| Delete my data | Clears ingredients, saved meals and settings |
+
+Claude can still miss a hidden allergen, so the app says to check labels.
+
+## Nutrition rules
+
+Calories do follow from the three nutrients: carbs and protein give 4 kcal per gram, and fat gives 9. Because each slider is a range, calories are a range too.
+
+| Nutrient | Example range | Calories |
+| --- | --- | --- |
+| Carbs | 40–45 g | 160–180 kcal |
+| Protein | 30–35 g | 120–140 kcal |
+| Fat | 15–20 g | 135–180 kcal |
+| Total |  | 415–500 kcal |
+
+### Sliders
+
+- Each slider moves in steps of 5 g: 0–5, 5–10, 10–15 and so on.
+- The scale ends at 150 g for carbs and 100 g for fat and protein. It grows if your ingredients need more.
+- Your wanted ingredients set a minimum for each slider. If they contain 23 g of protein, the protein slider cannot go below 20–25 g.
+- Adding an ingredient raises a slider only if it is below the new minimum.
+- Removing an ingredient puts the slider back at your own last choice, or at the new minimum if that is higher.
+
+### Per serving or whole recipe
+
+The Sliders section has the switch and a servings counter. Take 400 g of chicken with 92 g of protein, for a recipe with two servings:
+
+| Switch | Lowest protein range |
+| --- | --- |
+| Per serving | 45–50 g |
+| Whole recipe | 90–95 g |
+
+Flipping the switch converts your ranges, so the meal you are asking for stays about the same. For a whole recipe the slider scales grow with the number of servings.
+
+### Generic ingredients
+
+“Fish” has no single nutrition value: salmon has far more fat than cod. The slider minimum therefore uses the low end for that group, so the app never blocks a range that a lean fish could reach. Each recipe names the actual fish and uses that fish’s values.
+
+### Checking the meals
+
+Claude gives the weight and nutrition of each ingredient, and the app adds them up. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
+
+The ingredient values themselves are Claude’s estimates unless they come from a photographed nutrition label. The app marks them as estimates.
+
+## Architecture
+
+One TypeScript project holds both the screens and a small server. The server exists mainly to keep the Claude key secret, because a key inside a web page can be copied by anyone who opens it.
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| App and server | React and TypeScript, built with Vite, plus small server functions | One codebase and one deployment |
+| Hosting | Vercel | Its [free plan](https://vercel.com/docs/plans/hobby) allows [5 minutes per request](https://vercel.com/docs/functions/limitations?from=graph), and writing several recipes can be slow |
+| Database | Neon Postgres | Its [free plan](https://neon.com/guides/neon-vs-supabase-free-plan) wakes by itself after a quiet period. [Supabase’s free plan](https://supabase.com/docs/guides/platform/free-project-pausing.md) pauses after a week of low activity and needs a manual restart |
+| Login | Neon’s built-in login, limited to your email address | Stops strangers from using your Claude credit, and can open up to more users later |
+| AI | Claude Opus 5.6 through the Claude API | Reads photos and returns recipes in a fixed structure |
+
+Saved meals live in the database, so they survive a lost phone and appear on other devices. The current ingredients, slider positions and cooking progress stay on the phone.
+
+### Growing into an iPhone app
+
+The later iPhone app can reuse this app instead of starting over. Capacitor packages a web app like this one as an App Store app and gives it the iPhone camera. The screens and nutrition rules stay the same, and the app keeps talking to the same server. An Apple developer account and a Mac or a cloud build service are needed at that point.
+
+### What Claude does
+
+| Request | The app sends | Claude returns |
+| --- | --- | --- |
+| Look up ingredient | A typed name | Specific or generic, and nutrition per 100 g |
+| Read photo | The photo, made smaller on the phone first | Name, package weight, whether the weight was read or guessed, specific or generic, and nutrition per 100 g |
+| Create meals | Wanted and unwanted ingredients, and the three ranges | Meals with ingredients, weights, nutrition and steps |
+
+Each reply must match a fixed structure, and the server checks it before the app uses it. A failed or refused reply shows a clear message with a retry button.
+
+### What happens when you tap Create meals
+
+1. The app sends your ingredients and ranges to the server.
+2. The server checks your login and asks Claude for the meals.
+3. The server adds up each meal’s nutrition and compares it with your ranges.
+4. Meals that miss go back to Claude once.
+5. The app shows the meals that fit, best match first.
+
+### Cost and privacy
+
+- The Claude API is billed per use through a Claude Console account, separately from a Claude subscription.
+- A rough estimate is under $0.25 for each Create meals and about $0.02 for each photo. This assumes about 8,000 output tokens per set of meals at $20 per million tokens. The real cost will be measured during the build, and correction rounds add to it.
+- A monthly spending limit in the Console caps the bill.
+- The app does not store photos on its server. Anthropic keeps requests to this model for 30 days.
+- The repository is public, so keys and your email address go in the hosting settings and never in the code.
+
+## Build order
+
+The screens come first with example data, so you can try the feel of the app before any account or key is needed.
+
+1. **Screens with example data:** the three sections, sliders, ingredient labels, meal boxes, cooking steps, and the Saved and Settings tabs.
+2. **Nutrition rules:** ranges, calories, slider minimums and meal checks, with automated tests.
+3. **Claude connection:** ingredient lookup, photo reading and meal creation.
+4. **Login, saved meals and going live.**
+
+Steps 3 and 4 need a Claude API key from you, plus free Vercel and Neon accounts.
+
+### Documentation
+
+The repository will hold a README for running the app, this spec, a short log of technical decisions, and a CLAUDE.md with the rules for future work.
+
+### Not in version 1
+
+- Daily totals, food diary or weight tracking
+- Barcode scanning or an official food database
+- Shopping lists
+- Pictures of the finished meals
+- Sharing recipes with other people

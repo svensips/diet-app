@@ -13,11 +13,11 @@ export interface Template {
   fat: string;
   /** Fixed grams per serving. */
   extras: Record<string, number>;
-  /** "{rice}" becomes "120 g rice". A step is left out when none of its foods are used. */
-  steps: { text: Both; timer?: number }[];
+  /** "{rice}" becomes "120 g rice". A step is left out unless all its foods, and `needs`, are used. */
+  steps: { text: Both; timer?: number; needs?: string }[];
 }
 
-const step = (en: string, nl: string, timer?: number) => ({ text: { en, nl }, timer });
+const step = (en: string, nl: string, timer?: number, needs?: string) => ({ text: { en, nl }, timer, needs });
 
 export const TEMPLATES: Template[] = [
   {
@@ -28,8 +28,8 @@ export const TEMPLATES: Template[] = [
       step('Cut {chicken} into strips.', 'Snijd {chicken} in reepjes.'),
       step('Cut {broccoli} into small florets and slice {pepper}.', 'Snijd {broccoli} in kleine roosjes en {pepper} in reepjes.'),
       step('Heat {oil} in a large pan.', 'Verhit {oil} in een grote pan.'),
-      step('Fry the strips until they are cooked through.', 'Bak de reepjes tot ze gaar zijn.', 8),
-      step('Add the vegetables and stir-fry until just tender.', 'Voeg de groente toe en roerbak tot die beetgaar is.', 5),
+      step('Fry the strips until they are cooked through.', 'Bak de reepjes tot ze gaar zijn.', 8, 'chicken'),
+      step('Add the vegetables and stir-fry until just tender.', 'Voeg de groente toe en roerbak tot die beetgaar is.', 5, 'broccoli'),
     ],
   },
   {
@@ -49,7 +49,7 @@ export const TEMPLATES: Template[] = [
     steps: [
       step('Press {tofu} dry and cut it into cubes.', 'Dep {tofu} droog en snijd in blokjes.'),
       step('Cook {noodles} as the package says and keep a cup of the water.', 'Kook {noodles} zoals op de verpakking staat en bewaar een kop kookvocht.', 5),
-      step('Fry the cubes in a non-stick pan until golden.', 'Bak de blokjes goudbruin in een antiaanbakpan.', 8),
+      step('Fry the cubes in a non-stick pan until golden.', 'Bak de blokjes goudbruin in een antiaanbakpan.', 8, 'tofu'),
       step('Slice {carrot} and {pepper} thinly and fry them briefly.', 'Snijd {carrot} en {pepper} dun en bak kort mee.', 3),
       step('Stir {peanutbutter} with some cooking water into a sauce.', 'Roer {peanutbutter} met wat kookvocht tot een saus.'),
     ],
@@ -133,7 +133,7 @@ export const TEMPLATES: Template[] = [
     steps: [
       step('Rinse {quinoa} and cook it as the package says.', 'Spoel {quinoa} af en kook zoals op de verpakking staat.', 15),
       step('Cut {tempeh} into thin slices.', 'Snijd {tempeh} in dunne plakken.'),
-      step('Heat {oil} in a pan and fry the slices until golden.', 'Verhit {oil} in een pan en bak de plakken goudbruin.', 8),
+      step('Heat {oil} in a pan and fry the slices until golden.', 'Verhit {oil} in een pan en bak de plakken goudbruin.', 8, 'tempeh'),
       step('Cut {broccoli} and {carrot} small and steam them.', 'Snijd {broccoli} en {carrot} klein en stoom ze.', 6),
     ],
   },

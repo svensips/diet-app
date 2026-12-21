@@ -14,7 +14,7 @@ export interface PhotoResult extends FoodInfo {
 
 export type MealsResult =
   | { ok: true; meals: Meal[] }
-  | { ok: false; reason: 'range'; macro: Macro }
+  | { ok: false; reason: 'range'; macro: Macro; suggest: 'higher' | 'lower' }
   | { ok: false; reason: 'conflict'; name: Text }
   | { ok: false; reason: 'filters' };
 
