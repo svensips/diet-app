@@ -65,11 +65,11 @@ export const claudeWith = (client: Anthropic): Claude => ({
     if (!message.parsed_output) throw new PlannerError('failed');
     return message.parsed_output;
   }),
-  write: ({ system, content, maxTokens, signal, onObject }) => guard(async () => {
+  write: ({ system, content, maxTokens, signal, onObject, onPart }) => guard(async () => {
     const stream = client.beta.messages.stream({
       ...COMMON, max_tokens: maxTokens, system, messages: [{ role: 'user', content }], output_config: { effort: 'low' },
     }, signal ? { signal } : {});
-    stream.on('text', objectReader(onObject));
+    stream.on('text', objectReader(onObject, onPart));
     try {
       checkStop((await stream.finalMessage()).stop_reason);
     } catch (error) {

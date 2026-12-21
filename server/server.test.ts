@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
-import { defaultSettings } from '../src/domain/defaults';
+import { DEFAULT_RANGES, defaultSettings } from '../src/domain/defaults';
 import { mealMacros, misses } from '../src/domain/nutrition';
 import type { Ingredient } from '../src/domain/types';
 import type { Ask, Write } from '../src/planning/ask';
@@ -15,13 +15,13 @@ const CHICKEN = { carbs: 0, fat: 2.6, protein: 23 };
 const chicken: Ingredient = { id: 'a', name: { en: 'chicken breast', nl: 'kipfilet' }, kind: 'specific', wanted: true, grams: 150, per100: CHICKEN };
 
 const request = (patch = {}, settings = {}): z.infer<typeof MealsRequest> => ({
-  ingredients: [chicken], ranges: { carbs: 9, fat: 3, protein: 7 }, basis: 'serving', servings: 1,
+  ingredients: [chicken], ranges: DEFAULT_RANGES, basis: 'serving', servings: 1, complexity: 1, spice: 0,
   settings: { ...defaultSettings('en'), mealCount: 1, ...settings }, ...patch,
 });
 /** What Claude writes: [number, name, grams, carbs, fat, protein, allergens]. */
 type Line = [number | null, string, number, number, number, number, string[]];
-const written = (patch: { name?: string; minutes?: number; ingredients?: Line[] } = {}) => ({
-  name: 'Chicken rice', minutes: 20,
+const written = (patch: { name?: string; minutes?: number; ingredients?: Line[]; seasonings?: string[]; spice?: number } = {}) => ({
+  name: 'Chicken rice', minutes: 20, spice: 0, seasonings: ['1 tsp paprika'],
   ingredients: [[1, 'chicken breast', 150, 0, 2.6, 23, []], [null, 'rice', 75, 78, 0.7, 7, []], [null, 'olive oil', 10, 0, 100, 0, []]] as Line[],
   ...patch,
 });
@@ -69,15 +69,31 @@ describe('finishing a meal', () => {
     ['a missing wanted ingredient', raw(withRice(75, [], null)), {}, 'used 0 times'],
     ['an allergen', raw(withRice(75, ['Nuts'])), { allergies: ['nuts'] }, 'contains Nuts'],
     ['a never-use item', raw(), { neverUse: ['Rice'] }, 'rice is unwanted'],
+    ['an unwanted seasoning', raw({ seasonings: ['a handful of coriander (chopped)'] }), { neverUse: ['coriander'] }, 'coriander'],
+    ['heat when none was asked', raw({ spice: 1 }), {}, 'is spicy'],
     ['too much time', raw({ minutes: 60 }), { maxMinutes: 30 }, 'takes 60 minutes'],
   ])('rejects %s', (_, meal, settings, problem) => {
     expect(finish(meal, request({}, settings)).problems.join()).toContain(problem);
   });
+  it('keeps sauces close to their amount and lets the rest change more', () => {
+    const { meal } = finish(raw({ ingredients: [...written().ingredients, [null, 'soy sauce', 20, 6, 0, 8, ['soy']], [null, 'potato', 100, 17, 0.1, 2, []]] }), request());
+    const grams = Object.fromEntries(meal.ingredients.map((i) => [i.name, i.grams]));
+    expect(grams['soy sauce']).toBeGreaterThanOrEqual(14);
+    expect(grams['soy sauce']).toBeLessThanOrEqual(28);
+  });
+  it('scores what is really in the meal', () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => `spice ${i}`);
+    expect([2, 8, 14].map((n) => finish(raw({ seasonings: many(n) }), request()).meal.complexity)).toEqual([1, 2, 3]);
+    expect(finish(raw({ spice: 3 }), request({ spice: 1 })).meal.spice).toBe(3);
+  });
   it('tells Claude the ranges for the whole recipe', () => {
     const text = JSON.parse(describeRequest(request({ servings: 2 })));
     expect(text.whole_recipe_ranges_in_grams).toEqual({ carbs: [90, 100], fat: [30, 40], protein: [70, 80] });
-    // 150 g chicken already has 34.5 g protein of the 75 g in the middle.
-    expect(text.still_to_fill_in_grams).toEqual({ carbs: 95, fat: 31, protein: 41 });
+    // 150 g chicken already has 34.5 g protein.
+    expect(text.still_to_fill_in_grams).toEqual({ carbs: [90, 100], fat: [26, 36], protein: [36, 46] });
+    const open = JSON.parse(describeRequest(request({ ranges: { ...DEFAULT_RANGES, fat: { from: 0, to: null } } })));
+    expect(open.whole_recipe_ranges_in_grams.fat).toEqual([0, null]);
+    expect(open.still_to_fill_in_grams.fat).toEqual([0, null]);
   });
 });
 
@@ -92,6 +108,46 @@ describe('creating meals', () => {
     expect(claude.calls).toHaveLength(1);
     expect(claude.count()).toBe(2);
   });
+  it('shows meals of another level only when there are not enough others', async () => {
+    const mild = written({ name: 'Mild', spice: 1 });
+    const hot = written({ name: 'Hot', spice: 3 });
+    const run = async (...lines: unknown[]) => {
+      const claude = writer(lines);
+      const seen: string[] = [];
+      await createMeals(claude.write, request({ spice: 3 }, { mealCount: 2 }), (m) => seen.push(String(m.name)));
+      expect(claude.calls).toHaveLength(1);
+      return seen;
+    };
+    expect(await run(mild, hot, written({ name: 'Hotter', spice: 3 }))).toEqual(['Hot', 'Hotter']);
+    expect(await run(written({ name: 'Medium', spice: 2 }), hot)).toEqual(['Medium', 'Hot']);
+    expect(await run(mild, hot)).toEqual(['Hot', 'Mild']);
+  });
+  it('asks for more meals in two requests at once, and names what is being written', async () => {
+    const claude = writer([written({ name: 'A' }), written({ name: 'B' })], [written({ name: 'C' }), written({ name: 'D' })]);
+    const seen: string[] = [];
+    await createMeals(claude.write, request({}, { mealCount: 3 }), (m) => seen.push(String(m.name)));
+    expect(seen).toEqual(['A', 'B', 'C']);
+    expect(claude.calls.map((c) => c.content.slice(0, 13))).toEqual(['Write 2 meals', 'Write 2 meals']);
+
+    const names: string[][] = [];
+    await createMeals(async ({ onPart, onObject }) => {
+      onPart!('{"name":"Chi');
+      onPart!('{"name":"Chi \\"x\\"","min');
+      onObject(written());
+      onPart!('');
+    }, request(), none, undefined, (n) => names.push(n));
+    expect(names).toEqual([['Chi "x"'], []]);
+  });
+  it('keeps what one request wrote when the other fails, without asking again', async () => {
+    const claude = writer(new PlannerError('busy'), [written()]);
+    const result = await createMeals(claude.write, request({}, { mealCount: 3 }), none);
+    expect(result.ok && result.meals).toHaveLength(1);
+    expect(claude.calls).toHaveLength(2);
+  });
+  it('moves the amounts further when nothing else fits', () => {
+    const much = finish(raw(withRice(180)), request());
+    expect(much.problems).toEqual([]);
+  });
   it('sends a miss back once with the reason', async () => {
     const claude = writer([bad], [written()]);
     expect(await createMeals(claude.write, request(), none)).toMatchObject({ ok: true });
@@ -99,7 +155,7 @@ describe('creating meals', () => {
   });
   it('explains which nutrient missed after two tries', async () => {
     expect(await createMeals(writer([bad], [bad]).write, request(), none))
-      .toEqual({ ok: false, reason: 'range', macro: 'carbs', suggest: 'lower' });
+      .toMatchObject({ ok: false, reason: 'range', macro: 'carbs', suggest: 'lower', nearest: { carbs: expect.any(Number) } });
   });
   it('keeps good meals when the correction fails', async () => {
     const result = await createMeals(writer([written(), bad], new PlannerError('busy')).write, request({}, { mealCount: 2 }), none);
@@ -111,7 +167,7 @@ describe('creating meals', () => {
     const stop = new AbortController();
     const result = await createMeals(claude.write, request({}, { mealCount: 3 }), () => stop.abort(), stop.signal);
     expect(result.ok && result.meals).toHaveLength(1);
-    expect(claude.calls).toHaveLength(1);
+    expect(claude.calls).toHaveLength(2);
   });
 });
 
@@ -119,6 +175,7 @@ describe('writing steps', () => {
   const recipe: StepsRequest = {
     name: 'Chicken rice', minutes: 20, servings: 1, lang: 'en', equipment: ['hob'], fastest: false,
     ingredients: [{ name: 'chicken breast', grams: 150 }, { name: 'rice', grams: 61 }],
+    seasonings: [],
   };
   const cook = { text: 'Cook {2}.', minutes: 12 };
   const fry = { text: 'Fry {1}.', minutes: null };
@@ -127,6 +184,11 @@ describe('writing steps', () => {
     const steps = await writeSteps(writer([cook, fry]).write, recipe, (s) => seen.push(s.length));
     expect(steps).toEqual([{ text: 'Cook 61 g rice.', timerMinutes: 12 }, { text: 'Fry 150 g chicken breast.' }]);
     expect(seen).toEqual([1, 2]);
+  });
+  it('gives seasonings a step of their own, with their measure', async () => {
+    const spiced = { text: 'Rub {1} with {3}.', minutes: null };
+    const steps = await writeSteps(writer([cook, spiced]).write, { ...recipe, seasonings: ['1 tsp paprika'] }, () => {});
+    expect(steps[1]!.text).toBe('Rub 150 g chicken breast with 1 tsp paprika.');
   });
   it('asks once more when an ingredient was forgotten', async () => {
     const claude = writer([cook], [cook, fry]);
@@ -186,6 +248,11 @@ describe('access', () => {
     expect(await send('')).toEqual({ status: 503, ran: 0 });
     vi.stubEnv('ACCESS_CODE', 'short');
     expect(await send('short')).toEqual({ status: 503, ran: 0 });
+  });
+  it('refuses a range that ends before it starts', () => {
+    const ranges = { ...DEFAULT_RANGES, fat: { from: 4, to: 4 } };
+    expect(MealsRequest.safeParse(request({ ranges })).success).toBe(false);
+    expect(MealsRequest.safeParse(request()).success).toBe(true);
   });
   it('refuses input that does not match', async () => {
     expect(await send(CODE, { name: '' })).toEqual({ status: 400, ran: 0 });

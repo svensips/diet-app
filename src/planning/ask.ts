@@ -26,13 +26,15 @@ export type Write = (options: {
   maxTokens: number;
   signal?: AbortSignal;
   onObject: (value: unknown) => void;
+  /** Gets the object that is being written, as far as it is. Empty between objects. */
+  onPart?: (text: string) => void;
 }) => Promise<void>;
 
 /**
  * Finds the complete top-level JSON objects in text that arrives in pieces.
  * Line breaks, code fences and a surrounding list are ignored.
  */
-export function objectReader(onObject: (value: unknown) => void): (piece: string) => void {
+export function objectReader(onObject: (value: unknown) => void, onPart?: (text: string) => void): (piece: string) => void {
   let text = '';
   let depth = 0;
   let quoted = false;
@@ -57,5 +59,6 @@ export function objectReader(onObject: (value: unknown) => void): (piece: string
         onObject(value);
       }
     }
+    onPart?.(text);
   };
 }

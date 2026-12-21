@@ -1,3 +1,5 @@
+import type { Complexity, Spice } from './levels.js';
+
 export type Lang = 'en' | 'nl';
 /** Text in one language (from Claude) or in both (example data). */
 export type Text = string | Record<Lang, string>;
@@ -21,8 +23,12 @@ export interface Ingredient {
   thumb?: string;
 }
 
-/** Slider position: range n covers 5n to 5n + 5 grams. */
-export type Ranges = Record<Macro, number>;
+/** Between `from` and `to`, in steps of 5 g. A `to` of null means there is no maximum. */
+export interface Range {
+  from: number;
+  to: number | null;
+}
+export type Ranges = Record<Macro, Range>;
 /** What the slider ranges describe. */
 export type Basis = 'serving' | 'recipe';
 
@@ -49,6 +55,9 @@ export interface Settings {
   keepAwake: boolean;
   /** "fastest" lets a smaller model write the recipes. */
   speed: 'normal' | 'fastest';
+  /** Starting values for new meals. */
+  complexity: Complexity;
+  spice: Spice;
 }
 
 export interface MealIngredient {
@@ -70,6 +79,11 @@ export interface Meal {
   minutes: number;
   servings: number;
   ingredients: MealIngredient[];
+  /** Herbs, spices and other flavourings with a kitchen measure, such as "1 tsp smoked paprika". */
+  seasonings?: string[];
+  /** What the meal really is, which can differ from what was asked. Missing on older and example meals. */
+  complexity?: Complexity;
+  spice?: Spice;
   /** Empty until the meal is opened or saved for the first time. */
   steps: Step[];
   /** The language Claude wrote it in. */
@@ -81,5 +95,7 @@ export interface MealRequest {
   ranges: Ranges;
   basis: Basis;
   servings: number;
+  complexity: Complexity;
+  spice: Spice;
   settings: Settings;
 }

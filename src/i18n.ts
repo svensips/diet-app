@@ -1,4 +1,5 @@
-import type { Lang, Text } from './domain/types';
+import { high, isAny, low } from './domain/nutrition';
+import type { Lang, Range, Text } from './domain/types';
 import { PlannerError } from './services/planner';
 
 const en = {
@@ -22,18 +23,26 @@ const en = {
   useAmount: 'How much do you want to use?',
   per: 'Ranges are for', perServing: 'One serving', perRecipe: 'Whole recipe',
   servings: 'Servings', servingOne: 'serving', servingMany: 'servings', fewer: 'Fewer', more: 'More',
-  floorNote: 'Your ingredients set the lowest range.',
+  floorNote: 'The darker part comes from your ingredients.',
+  complexity: 'Complexity', complexity1: 'Simple', complexity2: 'Varied', complexity3: 'Elaborate',
+  spice: 'Spiciness', spice0: 'None', spice1: 'Mild', spice2: 'Medium', spice3: 'Hot',
+  seasonings: 'Herbs and seasoning', levelsNote: 'You can change these for new meals in the nutrition section.',
+  widthTip: 'Hold a knob and pull to make its range wider, or tap the amount.',
+  width: 'Range width', anyAmount: 'Any', orMore: '{x} g or more', lowest: 'lowest', highest: 'highest',
+  widen: 'Allow {x} and try again',
   create: 'Create meals', kcal: 'kcal',
   noMeals: 'Your meals appear here.',
   stale: 'You changed something. Create meals again to update these.',
-  higherFail: 'No meal fits. {x} came out above your range, so try a higher one.',
-  lowerFail: 'No meal fits. {x} came out below your range, so try a lower one.',
+  higherFail: 'No meal fits. {x} came out above your range, so try a higher or wider one.',
+  lowerFail: 'No meal fits. {x} came out below your range, so try a lower or wider one.',
   conflictFail: '{x} clashes with something you avoid. Remove it, or change what you avoid.',
   filterFail: 'No meal fits your settings. Check diet, equipment and cooking time.',
   lookingUp: 'Looking it up…',
   notFood: 'Claude does not see an ingredient in that. Try another name or photo.',
   writing: 'Finding meals that fit…', writingSteps: 'Writing the recipe…', stop: 'Stop', retry: 'Try again',
-  speed: 'Recipe writer', normal: 'Normal', fastest: 'Fastest', speedNote: 'Fastest uses a smaller Claude model. Meals come sooner, but recipes can be simpler.',
+  speed: 'Recipe writer', normal: 'Normal', fastest: 'Fastest', speedNote: 'Normal uses Claude Sonnet. Fastest uses Claude Haiku: meals come sooner, but recipes can be simpler.',
+  lastRun: 'Last time, the first meal took {first} s and all meals {total} s.', lastModel: 'Written by {x}.', otherModel: 'Claude used another model than the one chosen here.',
+  thinking: 'Claude is thinking of meals', cooking: 'Claude is writing meals', beingWritten: 'Choosing ingredients…',
   offline: 'The server could not be reached. Check your connection and try again.',
   unauthorized: 'That access code is not right. Check it under Settings.',
   notConfigured: 'The server is not set up yet. It needs a Claude API key and an access code.',
@@ -92,18 +101,26 @@ const nl: Record<Key, string> = {
   useAmount: 'Hoeveel wil je gebruiken?',
   per: 'Waarden zijn voor', perServing: 'Eén portie', perRecipe: 'Hele recept',
   servings: 'Porties', servingOne: 'portie', servingMany: 'porties', fewer: 'Minder', more: 'Meer',
-  floorNote: 'Je ingrediënten bepalen de laagste waarde.',
+  floorNote: 'Het donkere deel komt uit je ingrediënten.',
+  complexity: 'Complexiteit', complexity1: 'Simpel', complexity2: 'Gevarieerd', complexity3: 'Uitgebreid',
+  spice: 'Pittigheid', spice0: 'Geen', spice1: 'Mild', spice2: 'Pittig', spice3: 'Heet',
+  seasonings: 'Kruiden en smaakmakers', levelsNote: 'Voor nieuwe maaltijden kun je dit aanpassen bij Voeding.',
+  widthTip: 'Houd een knop vast en trek om het bereik breder te maken, of tik op de hoeveelheid.',
+  width: 'Breedte van het bereik', anyAmount: 'Alles', orMore: '{x} g of meer', lowest: 'laagste', highest: 'hoogste',
+  widen: 'Sta {x} toe en probeer opnieuw',
   create: 'Maak maaltijden', kcal: 'kcal',
   noMeals: 'Hier komen je maaltijden.',
   stale: 'Je hebt iets veranderd. Maak opnieuw maaltijden om deze bij te werken.',
-  higherFail: 'Er past geen maaltijd. {x} kwam boven je waarde uit, dus kies een hogere.',
-  lowerFail: 'Er past geen maaltijd. {x} bleef onder je waarde, dus kies een lagere.',
+  higherFail: 'Er past geen maaltijd. {x} kwam boven je waarde uit, dus kies een hogere of bredere.',
+  lowerFail: 'Er past geen maaltijd. {x} bleef onder je waarde, dus kies een lagere of bredere.',
   conflictFail: '{x} botst met iets wat je vermijdt. Verwijder het, of pas aan wat je vermijdt.',
   filterFail: 'Er past geen maaltijd bij je instellingen. Controleer dieet, apparatuur en kooktijd.',
   lookingUp: 'Opzoeken…',
   notFood: 'Claude ziet hier geen ingrediënt in. Probeer een andere naam of foto.',
   writing: 'Passende maaltijden zoeken…', writingSteps: 'Het recept wordt geschreven…', stop: 'Stop', retry: 'Opnieuw proberen',
-  speed: 'Receptschrijver', normal: 'Normaal', fastest: 'Snelst', speedNote: 'Snelst gebruikt een kleiner Claude-model. Maaltijden komen sneller, maar recepten kunnen eenvoudiger zijn.',
+  speed: 'Receptschrijver', normal: 'Normaal', fastest: 'Snelst', speedNote: 'Normaal gebruikt Claude Sonnet. Snelst gebruikt Claude Haiku: maaltijden komen sneller, maar recepten kunnen eenvoudiger zijn.',
+  lastRun: 'De vorige keer duurde de eerste maaltijd {first} s en alles samen {total} s.', lastModel: 'Geschreven door {x}.', otherModel: 'Claude gebruikte een ander model dan hier gekozen.',
+  thinking: 'Claude bedenkt maaltijden', cooking: 'Claude schrijft maaltijden', beingWritten: 'Ingrediënten kiezen…',
   offline: 'De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.',
   unauthorized: 'Die toegangscode klopt niet. Controleer hem bij Instellingen.',
   notConfigured: 'De server is nog niet ingesteld. Er is een Claude API-sleutel en een toegangscode nodig.',
@@ -145,6 +162,12 @@ export type Translate = (key: Key, values?: Record<string, string | number>) => 
 
 export const translator = (lang: Lang): Translate => (key, values = {}) =>
   TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ''));
+
+/** A range as people read it, such as "45–60 g". */
+export function rangeText(range: Range, t: Translate): string {
+  if (isAny(range)) return t('anyAmount');
+  return range.to === null ? t('orMore', { x: low(range) }) : `${low(range)}–${high(range)} g`;
+}
 
 export const inLang = (text: Text, lang: Lang): string => (typeof text === 'string' ? text : text[lang]);
 

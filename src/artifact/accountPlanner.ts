@@ -53,30 +53,33 @@ export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async
   return parsed.data;
 };
 
-/** Smaller than the platform's everyday model, so it writes faster. */
+/** The tier answers instead when the viewer's plan does not have the model. */
+const NORMAL = { model: 'claude-sonnet-5-6', modelTier: 'default' } as const;
 const FASTEST = { model: 'claude-haiku-5-5', modelTier: 'quick' } as const;
 
 /** Lets Claude write on the account of whoever has the page open. */
-export const writeWithAccount = (load: () => Promise<Sample | null>): Write => async ({ system, content, fastest, signal, onObject }) => {
+export const writeWithAccount = (load: () => Promise<Sample | null>, onModel?: (model: string | null) => void): Write => async ({ system, content, fastest, signal, onObject, onPart }) => {
   const sample = await load();
   if (!sample) throw new PlannerError('not_allowed');
-  const read = objectReader(onObject);
+  const read = objectReader(onObject, onPart);
   try {
-    await sample(`${system}\n\n${content}`, {
+    const { modelApplied } = await sample(`${system}\n\n${content}`, {
       // Little thinking up front, so the first words come sooner. A new request must give something new.
       effort: 'low', cache: false, onText: ({ delta }) => read(delta),
-      ...(signal ? { signal } : {}), ...(fastest ? FASTEST : {}),
+      ...(signal ? { signal } : {}), ...(fastest ? FASTEST : NORMAL),
     });
+    onModel?.(modelApplied ?? null);
   } catch (error) {
     if (signal?.aborted) return;
     throw new PlannerError(codeOf(error));
   }
 };
 
-export function accountPlanner(lang: Lang): Planner {
+/** `onModel` hears which model answered, or null when it was not the one asked for. */
+export function accountPlanner(lang: Lang, onModel?: (model: string | null) => void): Planner {
   const load = () => use('sample');
   const ask = askWithAccount(load);
-  const write = writeWithAccount(load);
+  const write = writeWithAccount(load, onModel);
   return {
     isExample: false,
     suggestions: () => [],
@@ -89,7 +92,7 @@ export function accountPlanner(lang: Lang): Planner {
       }
     },
     readPhoto: (image) => readPhoto(ask, { image, lang }),
-    createMeals: (request, onMeal, signal) => createMeals(write, request, onMeal, signal),
+    createMeals: (request, onMeal, signal, onNames) => createMeals(write, request, onMeal, signal, onNames),
     writeSteps: (meal, settings, onSteps) => writeSteps(write, stepsRequest(meal, settings), onSteps),
   };
 }

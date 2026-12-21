@@ -9,10 +9,10 @@ export interface Adjustable {
 }
 
 /**
- * Changes the amounts, within their limits, until the meal is as close as possible to the target.
+ * Changes the amounts, within their limits, until the meal is inside the target, or as close as possible.
  * Bounded least squares by coordinate descent. Stops early once `done` accepts the rounded amounts.
  */
-export function fitAmounts(items: Adjustable[], fixed: Macros, target: Macros, done?: (grams: number[]) => boolean): number[] {
+export function fitAmounts(items: Adjustable[], fixed: Macros, target: { min: Macros; max: Macros }, done?: (grams: number[]) => boolean): number[] {
   const grams = items.map((i) => i.grams);
   const rounded = () => grams.map(Math.round);
   for (let round = 0; round < 400; round++) {
@@ -20,13 +20,14 @@ export function fitAmounts(items: Adjustable[], fixed: Macros, target: Macros, d
     items.forEach((item, k) => {
       let top = 0;
       let bottom = 0;
-      const others = totalMacros(items.map((o, j) => ({ per100: o.per100, grams: j === k ? 0 : grams[j]! })));
+      const total = totalMacros(items.map((o, j) => ({ per100: o.per100, grams: grams[j]! })));
       for (const m of MACROS) {
         const a = item.per100[m] / 100;
-        top += a * (target[m] - fixed[m] - others[m]);
+        const now = fixed[m] + total[m];
+        top += a * (Math.min(target.max[m], Math.max(target.min[m], now)) - now);
         bottom += a * a;
       }
-      if (bottom > 0) grams[k] = Math.min(item.max, Math.max(item.min, top / bottom));
+      if (bottom > 0) grams[k] = Math.min(item.max, Math.max(item.min, grams[k]! + top / bottom));
     });
   }
   return rounded();

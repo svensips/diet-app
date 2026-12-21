@@ -1,10 +1,13 @@
 import { z } from 'zod';
+import { COMPLEXITY, SPICE } from '../domain/levels.js';
 import { ALLERGENS, EQUIPMENT } from '../domain/types.js';
 
 const macros = z.object({ carbs: z.number(), fat: z.number(), protein: z.number() });
 const text = z.string().min(1).max(200);
 const name = z.union([text, z.object({ en: text, nl: text })]);
 const lang = z.enum(['en', 'nl']);
+const complexity = z.literal(COMPLEXITY);
+const spice = z.literal(SPICE);
 
 /** What the app sends. Limits keep one request from costing much more than intended. */
 export const LookupRequest = z.object({ name: z.string().trim().min(1).max(80), lang });
@@ -14,7 +17,8 @@ export const PhotoRequest = z.object({
   lang,
 });
 
-const range = z.int().min(0).max(2000);
+const range = z.object({ from: z.int().min(0).max(2000), to: z.int().min(1).max(2000).nullable() })
+  .refine((r) => r.to === null || r.to > r.from);
 export const MealsRequest = z.object({
   ingredients: z.array(z.object({
     id: text, name, kind: z.enum(['specific', 'generic']), wanted: z.boolean(),
@@ -23,6 +27,8 @@ export const MealsRequest = z.object({
   ranges: z.object({ carbs: range, fat: range, protein: range }),
   basis: z.enum(['serving', 'recipe']),
   servings: z.int().min(1).max(8),
+  complexity,
+  spice,
   settings: z.object({
     lang,
     appearance: z.enum(['system', 'light', 'dark']),
@@ -36,6 +42,8 @@ export const MealsRequest = z.object({
     equipment: z.array(z.enum(EQUIPMENT)),
     keepAwake: z.boolean(),
     speed: z.enum(['normal', 'fastest']),
+    complexity,
+    spice,
   }),
 });
 
@@ -44,6 +52,7 @@ export const StepsRequest = z.object({
   minutes: z.number(),
   servings: z.int().min(1).max(8),
   ingredients: z.array(z.object({ name, grams: z.number() })).min(1).max(40),
+  seasonings: z.array(text).max(40),
   lang,
   equipment: z.array(z.enum(EQUIPMENT)),
   fastest: z.boolean(),
@@ -73,6 +82,8 @@ export const RawMeal = z.object({
         userIngredient, name, grams, per100: { carbs, fat, protein }, allergens,
       })),
   ).min(1).max(40),
+  seasonings: z.array(text).max(40).default([]),
+  spice: z.number(),
 });
 export type RawMeal = z.infer<typeof RawMeal>;
 

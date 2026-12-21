@@ -59,12 +59,26 @@ Unwanted ingredients have no amount and do not move the sliders. They are a pref
 
 ### Meals and cooking
 
-- Create meals returns the number of meals chosen in Settings, three by default. They appear one by one, as soon as each is ready. The top result is the one Claude recommends most.
-- Each meal is a box with its name, calories, carbs, fat and protein, and a small save button.
-- Opening a box shows all ingredients with amounts at once. The recipe steps are written the first time a meal is opened or saved, and appear one by one.
+- Create meals returns the number of meals chosen in Settings, three by default. They appear one by one, as soon as each is ready. Until then the app counts the seconds and shows the name of each meal that is being written. The top result is the one Claude recommends most.
+- Each meal is a box with its name, calories, carbs, fat and protein, its scores for complexity and spiciness, and a small save button.
+- Opening a box shows all ingredients with amounts at once, followed by the herbs and seasoning with a kitchen measure. The recipe steps are written the first time a meal is opened or saved, and appear one by one.
 - The recipe shows one active step at a time. Completing a step moves you to the next, and a step with a waiting time has a timer.
 - Your place in a recipe is kept if you leave and come back.
 - If you change ingredients or sliders afterwards, the old meals stay but are marked as out of date.
+
+### Complexity and spiciness
+
+| Level | Complexity (chef's hats) | Spiciness (chili peppers) |
+| --- | --- | --- |
+| 0 | | None |
+| 1 | Simple: up to 10 ingredients and seasonings | Mild |
+| 2 | Varied: 11 to 16 | Medium |
+| 3 | Elaborate: 17 or more, with parts made separately | Hot |
+
+- Settings holds the starting values: Varied and Mild. The Sliders section has the same two controls. A change there stays until it is changed again, or until a new starting value is chosen in Settings.
+- A level is a target. The score on a meal shows what the meal really is: the app counts complexity, and Claude rates how hot it is.
+- A meal one step from the asked level is shown right away with its real score. A meal further off is shown only when there are not enough others. With None, a spicy meal is never shown.
+- Every level gets seasoning, and a sauce or dressing where it fits, homemade or from a jar.
 
 ### Saved
 
@@ -78,12 +92,13 @@ The Saved tab lists every saved meal with its full recipe, so it opens and cooks
 | Appearance | Light, dark, or the same as the phone |
 | Default servings and range type | The starting point for new meals |
 | Number of meals | How many options Create meals returns, from 1 to 5 |
+| Complexity and spiciness | The starting levels for new meals |
 | Diet | Everything, pescatarian, vegetarian or vegan |
 | Allergies | Always avoided, without adding them each time |
 | Never use | Your own list of ingredients that no recipe may contain |
 | Maximum cooking time | Leaves out longer recipes |
 | Kitchen equipment | Recipes use only what you have |
-| Recipe writer | Normal, or Fastest with a smaller Claude model |
+| Recipe writer | Normal uses Claude Sonnet, Fastest uses Claude Haiku. Shows how long the last meals took and which model wrote them |
 | Keep screen on while cooking | Stops the phone from locking during a recipe |
 | Delete my data | Clears ingredients, saved meals and settings |
 
@@ -102,11 +117,22 @@ Calories do follow from the three nutrients: carbs and protein give 4 kcal per g
 
 ### Sliders
 
-- Each slider moves in steps of 5 g: 0–5, 5–10, 10–15 and so on.
+- Each slider moves in steps of 5 g: 0–5, 5–10, 10–15 and so on. A range starts 5 g wide.
 - The scale ends at 150 g for carbs and 100 g for fat and protein. It grows if your ingredients need more.
-- Your wanted ingredients set a minimum for each slider. If they contain 23 g of protein, the protein slider cannot go below 20–25 g.
+- Your wanted ingredients set a minimum for each slider. If they contain 23 g of protein, the protein slider cannot start below 20 g.
 - Adding an ingredient raises a slider only if it is below the new minimum.
 - Removing an ingredient puts the slider back at your own last choice, or at the new minimum if that is higher.
+
+### Wider ranges
+
+Each nutrient can have its own width.
+
+- Hold a knob still, then pull left or right. It splits into two handles, one for each end. The part between them moves the whole range.
+- Double tap a wide range to make it 5 g again.
+- Without the gesture: tap the amount next to the nutrient, or hold the knob and let go, and pick 5, 10, 20 or 30 g, or Any.
+- Pulling the upper handle to the very end means there is no maximum. Any means every amount is fine. Calories then show as a minimum, such as 335+.
+- Every amount inside a wide range is equally good.
+- If no meal fits, a button widens the ranges just enough for the meal that came closest, and tries again.
 
 ### Per serving or whole recipe
 
@@ -117,7 +143,7 @@ The Sliders section has the switch and a servings counter. Take 400 g of chicken
 | Per serving | 45–50 g |
 | Whole recipe | 90–95 g |
 
-Flipping the switch converts your ranges, so the meal you are asking for stays about the same. For a whole recipe the slider scales grow with the number of servings.
+Flipping the switch converts your ranges, so the meal you are asking for stays about the same. A range of 5 g stays 5 g wide, and wider ones are converted at both ends. For a whole recipe the slider scales grow with the number of servings.
 
 ### Generic ingredients
 
@@ -125,7 +151,7 @@ Flipping the switch converts your ranges, so the meal you are asking for stays a
 
 ### Checking the meals
 
-Claude gives a rough weight and the nutrition of each ingredient. The app tunes the weights of what Claude added, between 0.4 and 2.5 times, and adds everything up. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
+Claude gives a rough weight and the nutrition of each ingredient. The app tunes the weights of what Claude added, between 0.4 and 2.5 times, and adds everything up. Sauces and other small amounts change less, between 0.7 and 1.4 times, to protect the taste. If nothing fits, it tries once more with wider limits: 0.25 to 3 times, and 0.4 to 2 for the small amounts. Oil, butter, sauces, sugar, cheese and nuts all count. Herbs, spices, garlic, vinegar and lemon juice are listed without nutrition, because it is too small to matter. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
 
 The ingredient values themselves are Claude’s estimates unless they come from a photographed nutrition label. The app marks them as estimates.
 

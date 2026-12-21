@@ -50,7 +50,14 @@ describe('writing through the viewer’s account', () => {
     await writeWithAccount(claude.load)({ ...base, onObject: (o) => seen.push(o) });
     expect(seen).toEqual([{ a: 1 }, { b: 2 }]);
     expect(claude.sent[0]).toMatchObject({ effort: 'low', cache: false });
-    expect(claude.sent[0]!.model).toBeUndefined();
+    expect(claude.sent[0]!.model).toContain('sonnet');
+  });
+  it('reports whether the asked model answered', async () => {
+    const models: (string | null)[] = [];
+    const answer = (extra: object) => async () => Object.assign(async () => ({ text: '', truncated: false, ...extra }), { json: async () => null, limits: async () => ({}) }) as Sample;
+    await writeWithAccount(answer({ modelApplied: 'claude-sonnet-5-6' }), (m) => models.push(m))({ ...base, onObject: () => {} });
+    await writeWithAccount(answer({}), (m) => models.push(m))({ ...base, onObject: () => {} });
+    expect(models).toEqual(['claude-sonnet-5-6', null]);
   });
   it('is quiet when stopped, explains other failures, and can use the fastest model', async () => {
     const stop = new AbortController();
