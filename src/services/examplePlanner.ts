@@ -172,8 +172,12 @@ export const examplePlanner: Planner = {
     const ham = food('ham');
     return { name: ham.name, kind: ham.kind, per100: ham.per100, packageGrams: 1000, weightGuessed: true };
   },
-  async createMeals(request) {
+  async createMeals(request, onMeal) {
     await pause(500);
-    return planMeals(request);
+    const result = planMeals(request);
+    if (result.ok) result.meals.forEach(onMeal);
+    return result;
   },
+  // Example meals always come with their steps.
+  writeSteps: async (meal) => meal.steps,
 };

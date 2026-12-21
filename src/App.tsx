@@ -7,7 +7,7 @@ import { MealCard } from './components/MealCard';
 import { Icon, Section } from './components/parts';
 import { SettingsTab } from './components/SettingsTab';
 import { Sliders } from './components/Sliders';
-import { Context, type AppContext } from './context';
+import { Context, type AppContext, type Draft } from './context';
 import { DEFAULT_RANGES, defaultSettings } from './domain/defaults';
 import { convertBasis, effective, floors } from './domain/nutrition';
 import type { Basis, Ingredient, Meal, MealRequest, Ranges, Settings } from './domain/types';
@@ -49,7 +49,9 @@ export function App() {
 }
 
 function Main({ onDelete }: { onDelete: () => void }) {
-  const [settings, setSettings] = useStored<Settings>('settings', defaultSettings(navigator.language));
+  const [keptSettings, setSettings] = useStored<Settings>('settings', defaultSettings(navigator.language));
+  // Settings kept by an earlier version can miss newer ones.
+  const settings = useMemo(() => ({ ...defaultSettings(navigator.language), ...keptSettings }), [keptSettings]);
   const [ingredients, setIngredients] = useStored<Ingredient[]>('ingredients', []);
   const [choice, setChoice] = useStored<Ranges>('ranges', DEFAULT_RANGES);
   const [portion, setPortion] = useStored<Portion>('portion', { servings: null, basis: null });
@@ -59,7 +61,13 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const [progress, setProgressAll] = useStored<Record<string, number>>('progress', {});
   const [code, setCode] = useStored('code', '');
   const [tab, setTab] = useState<Tab>('recipes');
-  const [busy, setBusy] = useState(false);
+  /** Set while meals are being made. */
+  const [making, setMaking] = useState<{ stop: AbortController; ready: number; count: number } | null>(null);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const writing = useRef(new Set<string>());
+  const savedNow = useRef(saved);
+  savedNow.current = saved;
+  const mealsRef = useRef<HTMLDivElement>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [removed, setRemoved] = useState<{ meal: Meal; index: number } | null>(null);
 
@@ -108,7 +116,11 @@ function Main({ onDelete }: { onDelete: () => void }) {
     return () => { gone = true; store.current?.close(); store.current = null; };
     // Opens once. The setters are stable and the first `saved` is the one to move.
   }, []);
-  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
+  useEffect(() => { window.scrollTo(0, 0); setRemoved(null); }, [tab]);
+  const isMaking = making !== null;
+  useEffect(() => {
+    if (isMaking) mealsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [isMaking]);
   useEffect(() => {
     if (!removed) return;
     const id = setTimeout(() => setRemoved(null), 6000);
@@ -116,13 +128,18 @@ function Main({ onDelete }: { onDelete: () => void }) {
   }, [removed]);
 
   async function create() {
-    setBusy(true);
+    const stop = new AbortController();
+    let ready = 0;
+    setMaking({ stop, ready, count: settings.mealCount });
     setFailure(null);
     try {
-      const result = await planner.createMeals(request);
-      if (result.ok) {
-        setResults({ meals: result.meals, basis, signature });
-      } else {
+      const result = await planner.createMeals(request, (meal) => {
+        // Earlier meals make place when the first new one is there.
+        const first = ready++ === 0;
+        setResults((old) => ({ basis, signature, meals: first || !old ? [meal] : [...old.meals, meal] }));
+        setMaking((m) => m && { ...m, ready });
+      }, stop.signal);
+      if (!result.ok) {
         setResults(null);
         setFailure(result);
       }
@@ -130,11 +147,29 @@ function Main({ onDelete }: { onDelete: () => void }) {
       // Earlier meals stay: they are still good to cook.
       setFailure({ reason: 'error', text: failureKey(error) });
     }
-    setBusy(false);
+    setMaking(null);
+  }
+
+  async function needSteps(meal: Meal) {
+    if (meal.steps.length || writing.current.has(meal.id)) return;
+    writing.current.add(meal.id);
+    const show = (draft: Draft) => setDrafts((d) => ({ ...d, [meal.id]: draft }));
+    show({ steps: [] });
+    try {
+      const done = { ...meal, steps: await planner.writeSteps(meal, settings, (steps) => show({ steps })) };
+      const put = (list: Meal[]) => list.map((m) => (m.id === meal.id ? done : m));
+      setResults((r) => r && { ...r, meals: put(r.meals) });
+      setSaved(put);
+      if (savedNow.current.some((m) => m.id === meal.id)) void store.current?.saveMeal(done, Date.now());
+    } catch (error) {
+      show({ steps: [], error: failureKey(error) });
+    }
+    writing.current.delete(meal.id);
   }
 
   const app: AppContext = {
-    t, lang, settings, progress,
+    t, lang, settings, progress, drafts,
+    needSteps: (meal) => void needSteps(meal),
     isSaved: (id) => saved.some((m) => m.id === id),
     toggleSaved: (meal) => {
       const index = saved.findIndex((m) => m.id === meal.id);
@@ -142,14 +177,18 @@ function Main({ onDelete }: { onDelete: () => void }) {
       setNotKept(false);
       void (index < 0 ? store.current?.saveMeal(meal, Date.now()) : store.current?.removeMeal(meal.id));
       setRemoved(index < 0 ? null : { meal, index });
+      // A saved meal is complete, so it can be cooked later without Claude.
+      if (index < 0) void needSteps(meal);
     },
     setProgress: (id, done) => setProgressAll((p) => ({ ...p, [id]: done })),
   };
 
-  const shown = results ? (open.meals ? results.meals : results.meals.slice(0, 1)) : [];
+  const waiting = making !== null && making.ready === 0;
+  const shown = results && !waiting ? (open.meals ? results.meals : results.meals.slice(0, 1)) : [];
 
   return (
     <Context.Provider value={app}>
+      <NavTitle key={tab} text={t(tab)} />
       <header className="top">
         <h1>{t(tab)}</h1>
         {planner.isExample && <p>{t('example')}</p>}
@@ -169,23 +208,29 @@ function Main({ onDelete }: { onDelete: () => void }) {
                 setChoice((c) => convertBasis(c, next, servings));
                 setPortion((p) => ({ ...p, basis: next }));
               }} />
-            <button type="button" className="button primary create" disabled={busy} onClick={() => void create()}>
-              {t(busy ? 'creating' : 'create')}
-            </button>
-            <Section title={t('meals')} count={results?.meals.length} open={open.meals} onToggle={toggle('meals')}>
+            <div className="create">
+              {making
+                ? <button type="button" className="button glass" onClick={() => making.stop.abort()}><span className="spinner" />{t('stop')}</button>
+                : <button type="button" className="button primary" onClick={() => void create()}>{t('create')}</button>}
+            </div>
+            <div ref={mealsRef} className="meals-anchor" />
+            <Section plain title={t('meals')} count={results?.meals.length} open={open.meals} onToggle={toggle('meals')}>
               <div aria-live="polite">
-                {busy && !planner.isExample && <p className="notice">{t('writing')}</p>}
-                {failure && <p className="error">{failureText(failure, t, lang)}</p>}
-                {!failure && !results && <p className="hint">{t('noMeals')}</p>}
-                {results && results.signature !== signature && <p className="notice">{t('stale')}</p>}
+                {failure && <p className="card error">{failureText(failure, t, lang)}</p>}
+                {!failure && !results && !making && <p className="card hint">{t('noMeals')}</p>}
+                {results && !making && results.signature !== signature && <p className="footnote">{t('stale')}</p>}
+                {making && <p className="sr">{t('writing')}</p>}
               </div>
               {shown.map((meal) => <MealCard key={meal.id} meal={meal} basis={results!.basis} />)}
+              {making && Array.from({ length: Math.max(0, (open.meals ? making.count : 1) - making.ready) }, (_, n) => (
+                <div key={n} className="card meal-wait" aria-hidden="true"><i /><span><b /><b /></span></div>
+              ))}
             </Section>
           </>
         )}
         {tab === 'saved' && (saved.length
           ? saved.map((meal) => <MealCard key={meal.id} meal={meal} basis="serving" />)
-          : <p className="empty">{t('noSaved')}</p>)}
+          : <div className="empty"><Icon name="saved" /><p>{t('noSaved')}</p></div>)}
         {tab === 'settings' && <SettingsTab code={code} onCode={setCode} inClaude={IN_CLAUDE} keptOnline={keptOnline}
           onChange={(patch) => {
             const next = { ...settings, ...patch };
@@ -210,12 +255,24 @@ function Main({ onDelete }: { onDelete: () => void }) {
       <nav className="tabs">
         {TABS.map((name) => (
           <button key={name} type="button" aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>
-            <Icon name={name} filled={name === 'saved' && tab === name} />{t(name)}
+            <Icon name={name} filled={tab === name} /><span>{t(name)}</span>
           </button>
         ))}
       </nav>
     </Context.Provider>
   );
+}
+
+/** The small title that appears in the bar once the large one has scrolled away. */
+function NavTitle({ text }: { text: string }) {
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    const update = () => setSmall(window.scrollY > 44);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+  return <div className={`navbar${small ? ' small' : ''}`} aria-hidden="true">{text}</div>;
 }
 
 function failureText(failure: Failure, t: AppContext['t'], lang: Settings['lang']): string {

@@ -1,4 +1,5 @@
-import type { Lang } from '../domain/types';
+import type { Lang, Step } from '../domain/types';
+import { stepsRequest } from '../planning/stepsRequest';
 import { PlannerError, type ErrorCode, type FoodInfo, type MealsResult, type PhotoResult, type Planner } from './planner';
 
 async function post<T>(path: string, code: string, body: unknown): Promise<T> {
@@ -32,9 +33,14 @@ export const claudePlanner = (code: string, lang: Lang): Planner => ({
     }
   },
   readPhoto: (image) => post<PhotoResult>('photo', code, { image, lang }),
-  createMeals: (request) => post<MealsResult>('meals', code, {
-    ...request,
-    // Pictures stay on the phone.
-    ingredients: request.ingredients.map(({ thumb: _thumb, ...rest }) => rest),
-  }),
+  async createMeals(request, onMeal) {
+    const result = await post<MealsResult>('meals', code, {
+      ...request,
+      // Pictures stay on the phone.
+      ingredients: request.ingredients.map(({ thumb: _thumb, ...rest }) => rest),
+    });
+    if (result.ok) result.meals.forEach(onMeal);
+    return result;
+  },
+  writeSteps: (meal, settings) => post<Step[]>('steps', code, stepsRequest(meal, settings)),
 });

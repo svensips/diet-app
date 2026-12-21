@@ -1,9 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { z } from 'zod';
-import type { Ask } from '../src/planning/ask.js';
 import { PlannerError, type ErrorCode } from '../src/services/planner.js';
-import { askWith } from './claude.js';
+import { claudeWith, type Claude } from './claude.js';
 
 const STATUS: Partial<Record<ErrorCode, number>> = {
   unauthorized: 401, not_configured: 503, bad_request: 400, not_food: 422, busy: 503, refused: 422,
@@ -25,20 +24,20 @@ function authorize(request: Request) {
   if (!timingSafeEqual(hash(given), hash(code))) throw new PlannerError('unauthorized');
 }
 
-let ask: Ask | undefined;
-const defaultAsk: Ask = (options) => (ask ??= askWith(new Anthropic()))(options);
+let shared: Claude | undefined;
+const defaultClaude = () => (shared ??= claudeWith(new Anthropic()));
 
 /** Wraps one action as a web-standard POST handler. */
 export const endpoint = <T extends z.ZodType>(
   schema: T,
-  run: (ask: Ask, input: z.infer<T>) => Promise<unknown>,
-  askClaude: Ask = defaultAsk,
+  run: (claude: Claude, input: z.infer<T>) => Promise<unknown>,
+  claude: () => Claude = defaultClaude,
 ) => async (request: Request): Promise<Response> => {
   try {
     authorize(request);
     const input = schema.safeParse(await request.json().catch(() => null));
     if (!input.success) throw new PlannerError('bad_request');
-    return Response.json(await run(askClaude, input.data));
+    return Response.json(await run(claude(), input.data));
   } catch (error) {
     const failure = error instanceof PlannerError ? error : new PlannerError('failed');
     if (failure !== error) console.error('Unexpected error:', error);

@@ -26,7 +26,9 @@ A bottom menu has three tabs, with Settings next to **Recipes** and **Saved**. T
 | Sliders | The three chosen ranges and the calories | Three adjustable sliders and the calories |
 | Meals | The top result | All results |
 
-The **Create meals** button sits between Sliders and Meals and stays visible when either is minimized.
+The **Create meals** button sits between Sliders and Meals. It stays in view above the menu while the sliders are on screen, and becomes a Stop button while Claude is writing.
+
+The app looks like a native iPhone app: system font and colours, large titles, grouped cards, a floating tab bar and sheets that slide up.
 
 ### Adding an ingredient by hand
 
@@ -57,9 +59,9 @@ Unwanted ingredients have no amount and do not move the sliders. They are a pref
 
 ### Meals and cooking
 
-- Create meals returns the number of meals chosen in Settings, three by default. The top result is the one closest to the middle of your ranges.
+- Create meals returns the number of meals chosen in Settings, three by default. They appear one by one, as soon as each is ready. The top result is the one Claude recommends most.
 - Each meal is a box with its name, calories, carbs, fat and protein, and a small save button.
-- Opening a box shows all ingredients with amounts, then the recipe.
+- Opening a box shows all ingredients with amounts at once. The recipe steps are written the first time a meal is opened or saved, and appear one by one.
 - The recipe shows one active step at a time. Completing a step moves you to the next, and a step with a waiting time has a timer.
 - Your place in a recipe is kept if you leave and come back.
 - If you change ingredients or sliders afterwards, the old meals stay but are marked as out of date.
@@ -81,6 +83,7 @@ The Saved tab lists every saved meal with its full recipe, so it opens and cooks
 | Never use | Your own list of ingredients that no recipe may contain |
 | Maximum cooking time | Leaves out longer recipes |
 | Kitchen equipment | Recipes use only what you have |
+| Recipe writer | Normal, or Fastest with a smaller Claude model |
 | Keep screen on while cooking | Stops the phone from locking during a recipe |
 | Delete my data | Clears ingredients, saved meals and settings |
 
@@ -122,7 +125,7 @@ Flipping the switch converts your ranges, so the meal you are asking for stays a
 
 ### Checking the meals
 
-Claude gives the weight and nutrition of each ingredient, and the app adds them up. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
+Claude gives a rough weight and the nutrition of each ingredient. The app tunes the weights of what Claude added, between 0.4 and 2.5 times, and adds everything up. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
 
 The ingredient values themselves are Claude’s estimates unless they come from a photographed nutrition label. The app marks them as estimates.
 
@@ -154,9 +157,10 @@ The later iPhone app can reuse this app instead of starting over. Capacitor pack
 | --- | --- | --- |
 | Look up ingredient | A typed name | Specific or generic, and nutrition per 100 g |
 | Read photo | The photo, made smaller on the phone first | Name, package weight, whether the weight was read or guessed, specific or generic, and nutrition per 100 g |
-| Create meals | Wanted and unwanted ingredients, and the three ranges | Meals with ingredients, weights, nutrition and steps |
+| Create meals | Wanted and unwanted ingredients, and the three ranges | Meals with ingredients, weights and nutrition |
+| Write steps | One meal with its final weights | The cooking steps |
 
-Each reply must match a fixed structure, and the server checks it before the app uses it. A failed or refused reply shows a clear message with a retry button.
+Each reply must match a fixed structure, which is checked before the app uses it. A failed or refused reply shows a clear message with a retry button.
 
 ### What happens when you tap Create meals
 
@@ -164,12 +168,12 @@ Each reply must match a fixed structure, and the server checks it before the app
 2. The server checks your login and asks Claude for the meals.
 3. The server adds up each meal’s nutrition and compares it with your ranges.
 4. Meals that miss go back to Claude once.
-5. The app shows the meals that fit, best match first.
+5. The app shows each meal that fits. Its steps are written when it is opened.
 
 ### Cost and privacy
 
 - The Claude API is billed per use through a Claude Console account, separately from a Claude subscription.
-- A rough estimate is under $0.25 for each Create meals and about $0.02 for each photo. This assumes about 8,000 output tokens per set of meals at $20 per million tokens. The real cost will be measured during the build, and correction rounds add to it.
+- A rough estimate is under $0.25 for each Create meals and about $0.02 for each photo. This assumed about 8,000 output tokens per set of meals at $20 per million tokens. Meals now arrive without their steps, which takes far fewer. The real cost will be measured during the build, and correction rounds add to it.
 - A monthly spending limit in the Console caps the bill.
 - The app does not store photos on its server. Anthropic keeps requests to this model for 30 days.
 - The repository is public, so keys and your email address go in the hosting settings and never in the code.

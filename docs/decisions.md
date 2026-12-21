@@ -2,6 +2,22 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-21: Meals first, steps when opened
+
+Creating meals was slow because Claude calculated the amounts, wrote every recipe in full, and showed nothing until all were done. Now:
+
+- Claude guesses the amounts and the app makes them fit, so Claude does not calculate. It also gets low effort, which means less thinking before the first word.
+- Meals come without steps, in a compact form of one JSON object per meal, and each is shown when it is complete. Claude writes one spare and is stopped when there are enough.
+- Steps are written when a meal is opened, or saved, so saved meals can always be cooked without Claude.
+
+More background knowledge in the prompt would not help: the wait is for what Claude writes, not for what it reads. The "Fastest" setting names a smaller model. It is a choice because recipe quality can drop.
+
+The API server uses the same prompts but still answers in one piece.
+
+## 2026-12-21: The app looks like a native iPhone app
+
+The styles copy iOS on purpose: system font and colours, grouped cards, segmented controls, sheets and a floating tab bar. There is no web font. New screens should reuse these parts instead of adding a style of their own.
+
 ## 2026-12-21: The app runs as a Claude artifact first
 
 An API key costs extra on top of a Claude subscription. A page opened inside Claude can ask Claude on the viewer's own plan and keep private data, so version 1 needs no key, hosting or login. The limits: it opens inside Claude, it uses the plan's normal usage, and the platform picks the model. The API server stays for an App Store app and for people without Claude.
@@ -14,7 +30,7 @@ Anyone who finds the app's address could otherwise spend the owner's Claude cred
 
 ## 2026-12-21: The app fine-tunes Claude's amounts
 
-A 5 g range is easy to miss by a little. The server changes the amounts of ingredients that Claude added, between 0.6 and 1.5 times, until the meal fits. The user's own ingredients never change. Steps refer to ingredients as `{1}` and the server fills in the final amount, so text and list always agree. Meals that still miss go back to Claude once.
+A 5 g range is easy to miss by a little. The app changes the amounts of ingredients that Claude added, between 0.4 and 2.5 times, until the meal fits. The user's own ingredients never change. Steps refer to ingredients as `{1}` and the app fills in the final amount, so text and list always agree. Meals that still miss go back to Claude once.
 
 ## 2026-12-21: Typed names are looked up once, on Add
 
