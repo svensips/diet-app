@@ -2,9 +2,25 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-21: An access code protects the server until there is a login
+
+Anyone who finds the app's address could otherwise spend the owner's Claude credit. The server compares a code from the request with one in its settings and refuses everything when either the key or the code is missing. Accounts will replace it.
+
+## 2026-12-21: The app fine-tunes Claude's amounts
+
+A 5 g range is easy to miss by a little. The server changes the amounts of ingredients that Claude added, between 0.6 and 1.5 times, until the meal fits. The user's own ingredients never change. Steps refer to ingredients as `{1}` and the server fills in the final amount, so text and list always agree. Meals that still miss go back to Claude once.
+
+## 2026-12-21: Typed names are looked up once, on Add
+
+Looking up while typing would send a paid request for every letter.
+
+## 2026-12-21: Server imports end in `.js`
+
+The host runs the server files as plain Node modules, which need full file names. Files in `src/domain` and `src/services/planner.ts` follow the same rule because the server uses them.
+
 ## 2026-12-21: Example planner behind the `Planner` interface
 
-The screens talk to a `Planner`. The first one uses built-in foods and recipes and solves for amounts that hit the ranges, so the whole app can be tried without an account, a key or a network. The Claude version will implement the same interface through a server function.
+The screens talk to a `Planner`. The first one uses built-in foods and recipes and solves for amounts that hit the ranges, so the whole app can be tried without an account, a key or a network. The Claude planner implements the same interface through the server.
 
 The app checks every meal's nutrition itself, whichever planner made it.
 

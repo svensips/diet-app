@@ -1,14 +1,23 @@
 import { useState } from 'react';
 import { useApp } from '../context';
 import { ALLERGENS, EQUIPMENT, type Diet, type Settings } from '../domain/types';
+import { failureKey, type Key } from '../i18n';
+import { checkCode } from '../services/claudePlanner';
 import { Counter, Icon, Segmented } from './parts';
 
 const DIETS: Diet[] = ['everything', 'pescatarian', 'vegetarian', 'vegan'];
+/** The shared preview file has no server to connect to. */
+const IS_PREVIEW = import.meta.env.MODE === 'preview';
 const TIMES = [0, 15, 30, 45, 60];
 
 const flip = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
-export function SettingsTab({ onChange, onDelete }: { onChange: (patch: Partial<Settings>) => void; onDelete: () => void }) {
+export function SettingsTab({ onChange, onDelete, code, onCode }: {
+  onChange: (patch: Partial<Settings>) => void;
+  onDelete: () => void;
+  code: string;
+  onCode: (code: string) => void;
+}) {
   const { t, settings } = useApp();
   const [avoid, setAvoid] = useState('');
   const [sure, setSure] = useState(false);
@@ -22,6 +31,8 @@ export function SettingsTab({ onChange, onDelete }: { onChange: (patch: Partial<
         <Segmented label={t('appearance')} value={settings.appearance} onChange={(appearance) => onChange({ appearance })}
           options={[{ value: 'system', label: t('system') }, { value: 'light', label: t('light') }, { value: 'dark', label: t('dark') }]} />
       </section>
+
+      {!IS_PREVIEW && <Connection code={code} onCode={onCode} />}
 
       <section>
         <h2>{t('newMeals')}</h2>
@@ -90,6 +101,40 @@ export function SettingsTab({ onChange, onDelete }: { onChange: (patch: Partial<
         </button>
       </section>
     </div>
+  );
+}
+
+function Connection({ code, onCode }: { code: string; onCode: (code: string) => void }) {
+  const { t } = useApp();
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Key | null>(null);
+  return (
+    <section>
+      <h2>{t('connection')}</h2>
+      <p className="hint">{t(code ? 'connected' : 'notConnected')}</p>
+      {code ? <button type="button" className="button" onClick={() => onCode('')}>{t('disconnect')}</button> : (
+        <form className="never" onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            await checkCode(typed.trim());
+            onCode(typed.trim());
+          } catch (err) {
+            setError(failureKey(err));
+          }
+          setBusy(false);
+        }}>
+          <label className="field">
+            <span>{t('accessCode')}</span>
+            <input id="access-code" type="password" autoComplete="current-password" required value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </label>
+          <button type="submit" className="button" disabled={busy}>{t(busy ? 'connecting' : 'connect')}</button>
+        </form>
+      )}
+      {error && <p className="error" role="alert">{t(error)}</p>}
+    </section>
   );
 }
 

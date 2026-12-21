@@ -135,7 +135,7 @@ One TypeScript project holds both the screens and a small server. The server exi
 | App and server | React and TypeScript, built with Vite, plus small server functions | One codebase and one deployment |
 | Hosting | Vercel | Its [free plan](https://vercel.com/docs/plans/hobby) allows [5 minutes per request](https://vercel.com/docs/functions/limitations?from=graph), and writing several recipes can be slow |
 | Database | Neon Postgres | Its [free plan](https://neon.com/guides/neon-vs-supabase-free-plan) wakes by itself after a quiet period. [Supabase’s free plan](https://supabase.com/docs/guides/platform/free-project-pausing.md) pauses after a week of low activity and needs a manual restart |
-| Login | Neon’s built-in login, limited to your email address | Stops strangers from using your Claude credit, and can open up to more users later |
+| Login | An access code at first, then Neon’s built-in login | Stops strangers from using your Claude credit, and can open up to more users later |
 | AI | Claude Opus 5.6 through the Claude API | Reads photos and returns recipes in a fixed structure |
 
 Saved meals live in the database, so they survive a lost phone and appear on other devices. The current ingredients, slider positions and cooking progress stay on the phone.

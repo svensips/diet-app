@@ -1,4 +1,5 @@
 import type { Lang, Text } from './domain/types';
+import { PlannerError } from './services/planner';
 
 const en = {
   recipes: 'Recipes', saved: 'Saved', settings: 'Settings',
@@ -20,15 +21,27 @@ const en = {
   weightGuess: 'This weight is a guess. Change it if you know better.',
   useAmount: 'How much do you want to use?',
   per: 'Ranges are for', perServing: 'One serving', perRecipe: 'Whole recipe',
-  servings: 'Servings', fewer: 'Fewer', more: 'More',
+  servings: 'Servings', servingOne: 'serving', servingMany: 'servings', fewer: 'Fewer', more: 'More',
   floorNote: 'Your ingredients set the lowest range.',
   create: 'Create meals', creating: 'Creating meals…',
   noMeals: 'Your meals appear here.',
   stale: 'You changed something. Create meals again to update these.',
-  higherFail: 'No example meal fits. {x} came out above your range, so try a higher one.',
-  lowerFail: 'No example meal fits. {x} came out below your range, so try a lower one.',
+  higherFail: 'No meal fits. {x} came out above your range, so try a higher one.',
+  lowerFail: 'No meal fits. {x} came out below your range, so try a lower one.',
   conflictFail: '{x} clashes with something you avoid. Remove it, or change what you avoid.',
-  filterFail: 'No example meal fits your settings. Check diet, equipment and cooking time.',
+  filterFail: 'No meal fits your settings. Check diet, equipment and cooking time.',
+  lookingUp: 'Looking it up…',
+  notFood: 'Claude does not see an ingredient in that. Try another name or photo.',
+  writing: 'Claude is writing your meals. Keep the app open.',
+  offline: 'The server could not be reached. Check your connection and try again.',
+  unauthorized: 'That access code is not right. Check it under Settings.',
+  notConfigured: 'The server is not set up yet. It needs a Claude API key and an access code.',
+  busyError: 'Claude is busy, or the credit has run out. Try again in a moment.',
+  refused: 'Claude would not answer that. Try different ingredients.',
+  failed: 'Something went wrong. Try again.',
+  connection: 'Claude', connected: 'Connected. Claude writes your recipes and reads your photos.',
+  notConnected: 'Enter your access code to get recipes from Claude. Without it you see example recipes.',
+  accessCode: 'Access code', connect: 'Connect', connecting: 'Checking…', disconnect: 'Disconnect',
   perServingShort: 'per serving', perRecipeShort: 'whole recipe',
   min: 'min', yours: 'yours',
   saveMeal: 'Save meal', unsaveMeal: 'Remove from saved', mealRemoved: 'Meal removed.', undo: 'Undo',
@@ -70,15 +83,27 @@ const nl: Record<Key, string> = {
   weightGuess: 'Dit gewicht is een schatting. Pas het aan als je het beter weet.',
   useAmount: 'Hoeveel wil je gebruiken?',
   per: 'Waarden zijn voor', perServing: 'Eén portie', perRecipe: 'Hele recept',
-  servings: 'Porties', fewer: 'Minder', more: 'Meer',
+  servings: 'Porties', servingOne: 'portie', servingMany: 'porties', fewer: 'Minder', more: 'Meer',
   floorNote: 'Je ingrediënten bepalen de laagste waarde.',
   create: 'Maak maaltijden', creating: 'Maaltijden maken…',
   noMeals: 'Hier komen je maaltijden.',
   stale: 'Je hebt iets veranderd. Maak opnieuw maaltijden om deze bij te werken.',
-  higherFail: 'Er past geen voorbeeldmaaltijd. {x} kwam boven je waarde uit, dus kies een hogere.',
-  lowerFail: 'Er past geen voorbeeldmaaltijd. {x} bleef onder je waarde, dus kies een lagere.',
+  higherFail: 'Er past geen maaltijd. {x} kwam boven je waarde uit, dus kies een hogere.',
+  lowerFail: 'Er past geen maaltijd. {x} bleef onder je waarde, dus kies een lagere.',
   conflictFail: '{x} botst met iets wat je vermijdt. Verwijder het, of pas aan wat je vermijdt.',
-  filterFail: 'Er past geen voorbeeldmaaltijd bij je instellingen. Controleer dieet, apparatuur en kooktijd.',
+  filterFail: 'Er past geen maaltijd bij je instellingen. Controleer dieet, apparatuur en kooktijd.',
+  lookingUp: 'Opzoeken…',
+  notFood: 'Claude ziet hier geen ingrediënt in. Probeer een andere naam of foto.',
+  writing: 'Claude schrijft je maaltijden. Houd de app open.',
+  offline: 'De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.',
+  unauthorized: 'Die toegangscode klopt niet. Controleer hem bij Instellingen.',
+  notConfigured: 'De server is nog niet ingesteld. Er is een Claude API-sleutel en een toegangscode nodig.',
+  busyError: 'Claude is druk, of het tegoed is op. Probeer het zo nog eens.',
+  refused: 'Claude wilde dit niet beantwoorden. Probeer andere ingrediënten.',
+  failed: 'Er ging iets mis. Probeer het opnieuw.',
+  connection: 'Claude', connected: 'Verbonden. Claude schrijft je recepten en leest je foto’s.',
+  notConnected: 'Vul je toegangscode in om recepten van Claude te krijgen. Zonder code zie je voorbeeldrecepten.',
+  accessCode: 'Toegangscode', connect: 'Verbinden', connecting: 'Controleren…', disconnect: 'Verbinding verbreken',
   perServingShort: 'per portie', perRecipeShort: 'hele recept',
   min: 'min', yours: 'van jou',
   saveMeal: 'Maaltijd bewaren', unsaveMeal: 'Uit bewaard halen', mealRemoved: 'Maaltijd verwijderd.', undo: 'Ongedaan maken',
@@ -106,3 +131,15 @@ export const translator = (lang: Lang): Translate => (key, values = {}) =>
   TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ''));
 
 export const inLang = (text: Text, lang: Lang): string => (typeof text === 'string' ? text : text[lang]);
+
+/** The text that explains why Claude, or our server, gave no answer. */
+export function failureKey(error: unknown): Key {
+  const code = error instanceof PlannerError ? error.code : 'failed';
+  switch (code) {
+    case 'not_food': return 'notFood';
+    case 'not_configured': return 'notConfigured';
+    case 'busy': return 'busyError';
+    case 'bad_request': return 'failed';
+    default: return code;
+  }
+}

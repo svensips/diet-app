@@ -1,7 +1,6 @@
-import {
-  distance, divisor, high, low, mealMacros, misses, perMacro, totalMacros,
-} from '../domain/nutrition';
-import { MACROS, type Diet, type Lang, type Macros, type Meal, type MealIngredient, type MealRequest, type Step, type Text } from '../domain/types';
+import { fitAmounts } from '../domain/fit';
+import { distance, high, mealMacros, misses, targetMacros, totalMacros } from '../domain/nutrition';
+import type { Diet, Lang, Meal, MealIngredient, MealRequest, Step, Text } from '../domain/types';
 import { FOODS, GENERICS, findFood, food, type Food } from './exampleFoods';
 import { TEMPLATES, type Template } from './exampleRecipes';
 import type { MealsResult, Planner } from './planner';
@@ -32,25 +31,6 @@ function avoided(request: MealRequest) {
   return (f: Food) => blocked.has(f.id) || f.tags.some((tag) => blocked.has(tag));
 }
 
-/** Box-constrained least squares by coordinate descent: amounts that bring the meal closest to the target. */
-function solve(knobs: Food[], fixed: Macros, target: Macros, servings: number): number[] {
-  const grams = knobs.map(() => 0);
-  for (let round = 0; round < 400; round++) {
-    knobs.forEach((knob, k) => {
-      let top = 0;
-      let bottom = 0;
-      for (const m of MACROS) {
-        const others = knobs.reduce((s, o, j) => (j === k ? s : s + (o.per100[m] * grams[j]!) / 100), fixed[m]);
-        const a = knob.per100[m] / 100;
-        top += a * (target[m] - others);
-        bottom += a * a;
-      }
-      grams[k] = Math.min(knob.max * servings, Math.max(0, top / bottom));
-    });
-  }
-  return grams.map(Math.round);
-}
-
 function build(template: Template, own: Own[], request: MealRequest, avoid: (f: Food) => boolean): Meal | null {
   const { ranges, basis, servings } = request;
   const ownIds = new Set(own.map((o) => o.food.id));
@@ -58,13 +38,17 @@ function build(template: Template, own: Own[], request: MealRequest, avoid: (f: 
     .filter((f) => !ownIds.has(f.id) && !avoid(f));
   const extras = Object.entries(template.extras).map(([id, grams]) => ({ food: food(id), grams: grams * servings }))
     .filter((e) => !ownIds.has(e.food.id) && !avoid(e.food));
-  const target = perMacro((m) => ((low(ranges[m]) + high(ranges[m])) / 2) * divisor(basis, servings));
+  const target = targetMacros(ranges, basis, servings);
 
   // Fewer vegetables make room when the carb range is very low.
   let best: Meal | null = null;
   for (const share of [1, 0.5, 0]) {
     const fixed = [...own, ...extras.map((e) => ({ ...e, grams: Math.round(e.grams * share) }))];
-    const amounts = solve(knobs, totalMacros(fixed.map((f) => ({ grams: f.grams, per100: f.food.per100 }))), target, servings);
+    const amounts = fitAmounts(
+      knobs.map((f) => ({ per100: f.per100, grams: 0, min: 0, max: f.max * servings })),
+      totalMacros(fixed.map((f) => ({ grams: f.grams, per100: f.food.per100 }))),
+      target,
+    );
     const all = [...fixed, ...knobs.map((f, i) => ({ food: f, grams: amounts[i]! }))].filter((f) => f.grams > 0);
     const ingredients: MealIngredient[] = all.map((f) => ({
       name: f.food.name, grams: f.grams, per100: f.food.per100, own: ownIds.has(f.food.id),

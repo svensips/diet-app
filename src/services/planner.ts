@@ -1,4 +1,4 @@
-import type { Kind, Macro, Macros, Meal, MealRequest, Text } from '../domain/types';
+import type { Kind, Macro, Macros, Meal, MealRequest, Text } from '../domain/types.js';
 
 export interface FoodInfo {
   name: Text;
@@ -18,9 +18,19 @@ export type MealsResult =
   | { ok: false; reason: 'conflict'; name: Text }
   | { ok: false; reason: 'filters' };
 
+export type ErrorCode =
+  | 'unauthorized' | 'not_configured' | 'bad_request' | 'not_food' | 'busy' | 'refused' | 'failed';
+
+/** Thrown by a planner that could not answer. "offline" means our server was not reached. */
+export class PlannerError extends Error {
+  constructor(readonly code: ErrorCode | 'offline') {
+    super(code);
+  }
+}
+
 /**
  * Everything the screens need from Claude. The example planner implements it
- * without a network; the Claude planner will implement it through our server.
+ * without a network, and the Claude planner through our server.
  */
 export interface Planner {
   isExample: boolean;

@@ -1,4 +1,4 @@
-import { MACROS, type Basis, type Ingredient, type Macro, type Macros, type Meal, type Ranges } from './types';
+import { MACROS, type Basis, type Ingredient, type Macro, type Macros, type Meal, type Ranges } from './types.js';
 
 export const STEP = 5;
 const KCAL: Macros = { carbs: 4, fat: 9, protein: 4 };
@@ -60,6 +60,10 @@ export function mealMacros(meal: Meal, basis: Basis): Macros {
 /** Nutrients that fall outside the chosen ranges, both ends included. */
 export const misses = (macros: Macros, ranges: Ranges): Macro[] =>
   MACROS.filter((m) => macros[m] < low(ranges[m]) - EPS || macros[m] > high(ranges[m]) + EPS);
+
+/** Middle of the ranges, converted to grams for the whole recipe. */
+export const targetMacros = (ranges: Ranges, basis: Basis, servings: number): Macros =>
+  perMacro((m) => (low(ranges[m]) + STEP / 2) * divisor(basis, servings));
 
 /** 0 when every nutrient is in the middle of its range. */
 export const distance = (macros: Macros, ranges: Ranges): number =>
