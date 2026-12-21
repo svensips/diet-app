@@ -1,8 +1,7 @@
 import type { z } from 'zod';
-import type { Lang } from '../src/domain/types.js';
-import type { FoodInfo, PhotoResult } from '../src/services/planner.js';
-import type { Ask } from './claude.js';
-import { PlannerFailure } from './errors.js';
+import type { Lang } from '../domain/types.js';
+import { PlannerError, type FoodInfo, type PhotoResult } from '../services/planner.js';
+import type { Ask } from './ask.js';
 import { LookupReply, PhotoReply, type LookupRequest, type PhotoRequest } from './schemas.js';
 
 export const LANGUAGE: Record<Lang, string> = { en: 'British English', nl: 'Dutch' };
@@ -16,7 +15,7 @@ const RULES = `You identify food for a meal planning app.
 function toInfo(reply: z.infer<typeof LookupReply>): FoodInfo {
   const { carbs, fat, protein } = reply.per100;
   const sane = [carbs, fat, protein].every((v) => v >= 0) && carbs + fat + protein <= 101;
-  if (!sane || !reply.name.trim()) throw new PlannerFailure('failed');
+  if (!sane || !reply.name.trim()) throw new PlannerError('failed');
   return { name: reply.name.trim(), kind: reply.kind, per100: reply.per100 };
 }
 
@@ -25,7 +24,7 @@ export async function lookup(ask: Ask, request: z.infer<typeof LookupRequest>): 
     schema: LookupReply, system: RULES, effort: 'low', maxTokens: 4000,
     content: `Ingredient typed by the user: ${JSON.stringify(request.name)}\nLanguage for the name: ${LANGUAGE[request.lang]}`,
   });
-  if (!reply.is_food) throw new PlannerFailure('not_food');
+  if (!reply.is_food) throw new PlannerError('not_food');
   return toInfo(reply);
 }
 
@@ -35,13 +34,11 @@ export async function readPhoto(ask: Ask, request: z.infer<typeof PhotoRequest>)
     system: `${RULES}
 - The photo shows one ingredient. If there are several, take the most prominent one.
 - Read the net weight from the package if it is visible. Otherwise estimate it from the size and usual packaging, and set weight_guessed to true. Always give a weight above 0 for food.`,
-    content: [
-      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: request.image.slice(request.image.indexOf(',') + 1) } },
-      { type: 'text', text: `Which ingredient is this, and how much is there? Language for the name: ${LANGUAGE[request.lang]}` },
-    ],
+    content: `Which ingredient is in the photo, and how much is there? Language for the name: ${LANGUAGE[request.lang]}`,
+    image: request.image,
   });
-  if (!reply.is_food) throw new PlannerFailure('not_food');
+  if (!reply.is_food) throw new PlannerError('not_food');
   const grams = Math.round(reply.package_grams);
-  if (grams < 1) throw new PlannerFailure('failed');
+  if (grams < 1) throw new PlannerError('failed');
   return { ...toInfo(reply), packageGrams: Math.min(5000, grams), weightGuessed: reply.weight_guessed };
 }

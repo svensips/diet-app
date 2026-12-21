@@ -1,10 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { fitAmounts } from '../src/domain/fit.js';
-import { distance, high, low, mealMacros, misses, targetMacros, totalMacros } from '../src/domain/nutrition.js';
-import { MACROS, type Meal, type MealIngredient, type MealRequest } from '../src/domain/types.js';
-import type { MealsResult } from '../src/services/planner.js';
-import type { Ask } from './claude.js';
+import { fitAmounts } from '../domain/fit.js';
+import { distance, high, low, mealMacros, misses, targetMacros, totalMacros } from '../domain/nutrition.js';
+import { MACROS, type Meal, type MealIngredient, type MealRequest } from '../domain/types.js';
+import type { MealsResult } from '../services/planner.js';
+import type { Ask } from './ask.js';
 import { LANGUAGE } from './ingredients.js';
 import { MealsReply, type MealsRequest, type RawMeal } from './schemas.js';
 
@@ -88,7 +87,7 @@ export function finish(raw: RawMeal, request: Request): { meal: Meal; problems: 
   if (settings.maxMinutes && raw.minutes > settings.maxMinutes) problems.push(`takes ${raw.minutes} minutes`);
 
   // Small corrections to what Claude added bring most near misses inside the ranges.
-  const meal: Meal = { id: randomUUID(), name: raw.name, minutes: Math.max(1, Math.round(raw.minutes)), servings, ingredients, steps: [] };
+  const meal: Meal = { id: crypto.randomUUID(), name: raw.name, minutes: Math.max(1, Math.round(raw.minutes)), servings, ingredients, steps: [] };
   const added = ingredients.filter((i) => !i.own);
   const fits = (grams: number[]) => {
     added.forEach((item, k) => { item.grams = grams[k]!; });

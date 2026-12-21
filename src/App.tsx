@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { accountPlanner } from './artifact/accountPlanner';
+import { AccountStore } from './artifact/accountStore';
+import { use } from './artifact/runtime';
 import { Ingredients } from './components/Ingredients';
 import { MealCard } from './components/MealCard';
 import { Icon, Section } from './components/parts';
@@ -14,6 +17,8 @@ import { examplePlanner } from './services/examplePlanner';
 import type { MealsResult } from './services/planner';
 import { clearStored, useStored } from './storage';
 
+/** The page built with `--mode preview` runs inside Claude, on the viewer's own account. */
+const IN_CLAUDE = import.meta.env.MODE === 'preview' && 'claude' in window;
 const TABS = ['recipes', 'saved', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 
@@ -59,7 +64,16 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const [removed, setRemoved] = useState<{ meal: Meal; index: number } | null>(null);
 
   const { lang } = settings;
-  const planner = useMemo(() => (code ? claudePlanner(code, lang) : examplePlanner), [code, lang]);
+  const [hasClaude, setHasClaude] = useState(IN_CLAUDE);
+  const planner = useMemo(() => {
+    if (IN_CLAUDE) return hasClaude ? accountPlanner(lang) : examplePlanner;
+    return code ? claudePlanner(code, lang) : examplePlanner;
+  }, [code, hasClaude, lang]);
+
+  const store = useRef<AccountStore | null>(null);
+  const [keptOnline, setKeptOnline] = useState(false);
+  const [notKept, setNotKept] = useState(false);
+  const [moved, setMoved] = useStored('moved', false);
   const t = useMemo(() => translator(lang), [lang]);
   const servings = portion.servings ?? settings.servings;
   const basis = portion.basis ?? settings.basis;
@@ -71,6 +85,29 @@ function Main({ onDelete }: { onDelete: () => void }) {
 
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => { document.documentElement.dataset.appearance = settings.appearance; }, [settings.appearance]);
+  useEffect(() => {
+    if (IN_CLAUDE) void use('sample').then((s) => setHasClaude(s !== null));
+  }, []);
+  useEffect(() => {
+    if (!IN_CLAUDE) return;
+    let gone = false;
+    // Meals saved before there was online storage go along once.
+    let toMove = moved ? [] : saved;
+    void AccountStore.open((kept, opened) => {
+      const moving = toMove.filter((m) => !kept.saved.some((k) => k.id === m.id));
+      toMove = [];
+      setSaved([...kept.saved, ...moving]);
+      if (kept.settings) setSettings((s) => ({ ...s, ...kept.settings }));
+      moving.forEach((m, i) => void opened.saveMeal(m, Date.now() - i));
+      setMoved(true);
+    }, () => setNotKept(true)).then((opened) => {
+      if (gone) return opened?.close();
+      store.current = opened;
+      setKeptOnline(opened !== null);
+    });
+    return () => { gone = true; store.current?.close(); store.current = null; };
+    // Opens once. The setters are stable and the first `saved` is the one to move.
+  }, []);
   useEffect(() => { window.scrollTo(0, 0); }, [tab]);
   useEffect(() => {
     if (!removed) return;
@@ -102,6 +139,8 @@ function Main({ onDelete }: { onDelete: () => void }) {
     toggleSaved: (meal) => {
       const index = saved.findIndex((m) => m.id === meal.id);
       setSaved(index < 0 ? [meal, ...saved] : saved.filter((m) => m.id !== meal.id));
+      setNotKept(false);
+      void (index < 0 ? store.current?.saveMeal(meal, Date.now()) : store.current?.removeMeal(meal.id));
       setRemoved(index < 0 ? null : { meal, index });
     },
     setProgress: (id, done) => setProgressAll((p) => ({ ...p, [id]: done })),
@@ -116,6 +155,7 @@ function Main({ onDelete }: { onDelete: () => void }) {
         {planner.isExample && <p>{t('example')}</p>}
       </header>
       <main>
+        {notKept && <p className="notice" role="alert">{t('notKept')}</p>}
         {tab === 'recipes' && (
           <>
             <Ingredients planner={planner} items={ingredients} open={open.ingredients} onToggle={toggle('ingredients')}
@@ -146,13 +186,23 @@ function Main({ onDelete }: { onDelete: () => void }) {
         {tab === 'saved' && (saved.length
           ? saved.map((meal) => <MealCard key={meal.id} meal={meal} basis="serving" />)
           : <p className="empty">{t('noSaved')}</p>)}
-        {tab === 'settings' && <SettingsTab code={code} onCode={setCode} onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))} onDelete={onDelete} />}
+        {tab === 'settings' && <SettingsTab code={code} onCode={setCode} inClaude={IN_CLAUDE} keptOnline={keptOnline}
+          onChange={(patch) => {
+            const next = { ...settings, ...patch };
+            setSettings(next);
+            setNotKept(false);
+            void store.current?.saveSettings(next);
+          }}
+          onDelete={async () => {
+            if (!store.current || await store.current.clear()) onDelete();
+          }} />}
       </main>
       {removed && (
         <div className="toast" role="status">
           {t('mealRemoved')}
           <button type="button" onClick={() => {
             setSaved((list) => [...list.slice(0, removed.index), removed.meal, ...list.slice(removed.index)]);
+            void store.current?.saveMeal(removed.meal, Date.now());
             setRemoved(null);
           }}>{t('undo')}</button>
         </div>

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ALLERGENS, EQUIPMENT } from '../src/domain/types.js';
+import { ALLERGENS, EQUIPMENT } from '../domain/types.js';
 
 const macros = z.object({ carbs: z.number(), fat: z.number(), protein: z.number() });
 const text = z.string().min(1).max(200);

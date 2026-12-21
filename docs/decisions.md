@@ -2,6 +2,12 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-21: The app runs as a Claude artifact first
+
+An API key costs extra on top of a Claude subscription. A page opened inside Claude can ask Claude on the viewer's own plan and keep private data, so version 1 needs no key, hosting or login. The limits: it opens inside Claude, it uses the plan's normal usage, and the platform picks the model. The API server stays for an App Store app and for people without Claude.
+
+The instructions and meal checks in `src/planning` are the same for both, through one `Ask` function.
+
 ## 2026-12-21: An access code protects the server until there is a login
 
 Anyone who finds the app's address could otherwise spend the owner's Claude credit. The server compares a code from the request with one in its settings and refuses everything when either the key or the code is missing. Accounts will replace it.

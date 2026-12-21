@@ -1,5 +1,5 @@
 import { endpoint } from '../server/http.js';
-import { lookup } from '../server/ingredients.js';
-import { LookupRequest } from '../server/schemas.js';
+import { lookup } from '../src/planning/ingredients.js';
+import { LookupRequest } from '../src/planning/schemas.js';
 
 export const POST = endpoint(LookupRequest, lookup);
