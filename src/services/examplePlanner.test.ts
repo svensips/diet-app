@@ -11,7 +11,7 @@ const add = (name: string, grams: number, wanted = true): Ingredient => {
   return { id: name, name: f?.name ?? name, kind: f?.kind ?? 'specific', wanted, grams, per100: f?.per100 ?? { carbs: 0, fat: 0, protein: 0 } };
 };
 const request = (ingredients: Ingredient[] = [], patch: Partial<MealRequest> = {}, settings: Partial<Settings> = {}): MealRequest => {
-  const r = { ingredients, ranges: DEFAULT_RANGES, basis: 'serving' as const, servings: 1, settings: { ...defaultSettings('en'), ...settings }, ...patch };
+  const r = { ingredients, ranges: DEFAULT_RANGES, basis: 'serving' as const, servings: 1, complexity: 1 as const, spice: 0 as const, settings: { ...defaultSettings('en'), ...settings }, ...patch };
   return { ...r, ranges: effective(r.ranges, floors(ingredients, r.basis, r.servings)) };
 };
 const meals = (r: MealRequest): Meal[] => {

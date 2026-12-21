@@ -3,7 +3,7 @@ import { useApp } from '../context';
 import { ALLERGENS, EQUIPMENT, type Diet, type Settings } from '../domain/types';
 import { failureKey, type Key } from '../i18n';
 import { checkCode } from '../services/claudePlanner';
-import { Counter, Icon, Segmented } from './parts';
+import { Counter, Icon, Levels, Segmented } from './parts';
 
 const DIETS: Diet[] = ['everything', 'pescatarian', 'vegetarian', 'vegan'];
 const TIMES = [0, 15, 30, 45, 60];
@@ -52,6 +52,7 @@ export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOn
         <div className="card list">
         <Counter label={t('mealCount')} value={settings.mealCount} min={1} max={5} onChange={(mealCount) => onChange({ mealCount })} />
         <Counter label={t('defaultServings')} value={settings.servings} min={1} max={8} onChange={(servings) => onChange({ servings })} />
+        <Levels complexity={settings.complexity} spice={settings.spice} onComplexity={(complexity) => onChange({ complexity })} onSpice={(spice) => onChange({ spice })} />
         <Segmented label={t('defaultBasis')} value={settings.basis} onChange={(basis) => onChange({ basis })}
           options={[{ value: 'serving', label: t('perServing') }, { value: 'recipe', label: t('perRecipe') }]} />
         <label className="row">
@@ -61,6 +62,7 @@ export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOn
           </select>
         </label>
         </div>
+        <p className="footnote">{t('levelsNote')}</p>
       </section>
 
       <section>

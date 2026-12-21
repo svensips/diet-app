@@ -60,11 +60,25 @@ Unwanted ingredients have no amount and do not move the sliders. They are a pref
 ### Meals and cooking
 
 - Create meals returns the number of meals chosen in Settings, three by default. They appear one by one, as soon as each is ready. The top result is the one Claude recommends most.
-- Each meal is a box with its name, calories, carbs, fat and protein, and a small save button.
-- Opening a box shows all ingredients with amounts at once. The recipe steps are written the first time a meal is opened or saved, and appear one by one.
+- Each meal is a box with its name, calories, carbs, fat and protein, its scores for complexity and spiciness, and a small save button.
+- Opening a box shows all ingredients with amounts at once, followed by the herbs and seasoning with a kitchen measure. The recipe steps are written the first time a meal is opened or saved, and appear one by one.
 - The recipe shows one active step at a time. Completing a step moves you to the next, and a step with a waiting time has a timer.
 - Your place in a recipe is kept if you leave and come back.
 - If you change ingredients or sliders afterwards, the old meals stay but are marked as out of date.
+
+### Complexity and spiciness
+
+| Level | Complexity (chef's hats) | Spiciness (chili peppers) |
+| --- | --- | --- |
+| 0 | | None |
+| 1 | Simple: up to 10 ingredients and seasonings | Mild |
+| 2 | Varied: 11 to 16 | Medium |
+| 3 | Elaborate: 17 or more, with parts made separately | Hot |
+
+- Settings holds the starting values: Varied and Mild. The Sliders section has the same two controls. A change there stays until it is changed again, or until a new starting value is chosen in Settings.
+- A level is a target. The score on a meal shows what the meal really is: the app counts complexity, and Claude rates how hot it is.
+- A meal of another level is shown only when there are not enough meals of the asked level. With None, a spicy meal is never shown.
+- Every level gets seasoning, and a sauce or dressing where it fits, homemade or from a jar.
 
 ### Saved
 
@@ -78,6 +92,7 @@ The Saved tab lists every saved meal with its full recipe, so it opens and cooks
 | Appearance | Light, dark, or the same as the phone |
 | Default servings and range type | The starting point for new meals |
 | Number of meals | How many options Create meals returns, from 1 to 5 |
+| Complexity and spiciness | The starting levels for new meals |
 | Diet | Everything, pescatarian, vegetarian or vegan |
 | Allergies | Always avoided, without adding them each time |
 | Never use | Your own list of ingredients that no recipe may contain |
@@ -136,7 +151,7 @@ Flipping the switch converts your ranges, so the meal you are asking for stays a
 
 ### Checking the meals
 
-Claude gives a rough weight and the nutrition of each ingredient. The app tunes the weights of what Claude added, between 0.4 and 2.5 times, and adds everything up. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
+Claude gives a rough weight and the nutrition of each ingredient. The app tunes the weights of what Claude added, between 0.4 and 2.5 times, and adds everything up. Sauces and other small amounts change less, between 0.7 and 1.4 times, to protect the taste. Oil, butter, sauces, sugar, cheese and nuts all count. Herbs, spices, garlic, vinegar and lemon juice are listed without nutrition, because it is too small to matter. A meal is shown only if carbs, fat and protein all land inside your ranges. Meals that miss go back to Claude once for correction, and are dropped if they still miss. If none fit, the app says which nutrient was the problem.
 
 The ingredient values themselves are Claude’s estimates unless they come from a photographed nutrition label. The app marks them as estimates.
 

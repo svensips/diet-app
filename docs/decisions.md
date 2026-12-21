@@ -2,6 +2,14 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-21: Seasonings are listed apart from ingredients
+
+The first recipes were bland. Claude was told to add only what the nutrition needed, and nothing asked for flavour. Herbs and spices now have their own list with kitchen measures, because "0.8 g cumin" helps nobody and counting them would only cost time. Everything with real nutrition or an allergen stays an ingredient in grams.
+
+## 2026-12-21: The app counts complexity, Claude rates spiciness
+
+A score that repeats the request says nothing. Complexity is the number of ingredients and seasonings, which the app can count. How hot a dish is depends on the kind and amount of chilli, so Claude judges that. Meals of the wrong level are kept in reserve instead of sent back, because a correction round would double the wait.
+
 ## 2026-12-21: Ranges have two ends
 
 A range is stored as `from` and `to` in steps of 5 g, and `to` is null when there is no maximum. Null survives JSON, and `Infinity` does not. The app still reads the single number that older versions stored.

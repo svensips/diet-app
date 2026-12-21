@@ -1,12 +1,16 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useApp } from '../context';
 import { kcal, perMacro } from '../domain/nutrition';
+import { COMPLEXITY, SPICE, type Complexity, type Spice } from '../domain/levels';
 import { MACROS, type Macros } from '../domain/types';
+import type { Key } from '../i18n';
 
 const PATHS = {
   recipes: 'M3.5 11.5h17a8.5 8.5 0 0 1-5 7.75v.75h-7v-.75a8.5 8.5 0 0 1-5-7.75ZM9 8c0-1.75 1.5-1.75 1.5-3.5M13.5 8c0-1.75 1.5-1.75 1.5-3.5',
   saved: 'M6 4h12v16l-6-4.5L6 20Z',
   settings: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
+  hat: 'M7 14.5a4.2 4.2 0 1 1 1-8 4.3 4.3 0 0 1 8 0 4.2 4.2 0 1 1 1 8V19.5H7ZM7 16.8h10',
+  chili: 'M15.5 7.5c2.2 0 3.7 1.7 3.4 4.2C18.300 17 12 20.500 4 19.500c5-1.300 7.300-4 8-8.200.4-2.400 1.600-3.800 3.500-3.800ZM15.500 7.500c0-1.800.8-3 2.500-3.500',
   clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 7.5V12l3 2',
   camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4ZM12 16.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5Z',
   plus: 'M12 5v14M5 12h14',
@@ -61,7 +65,7 @@ export function Section(props: { title: string; count?: number; open: boolean; o
 }
 
 export function Segmented<T extends string>(props: {
-  label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void; hideLabel?: boolean;
+  label: string; value: T; options: { value: T; label: string; icon?: ReactNode }[]; onChange: (value: T) => void; hideLabel?: boolean;
 }) {
   const name = useId();
   return (
@@ -71,11 +75,40 @@ export function Segmented<T extends string>(props: {
         {props.options.map((o) => (
           <label key={o.value}>
             <input type="radio" name={name} checked={o.value === props.value} onChange={() => props.onChange(o.value)} />
-            <span>{o.label}</span>
+            <span>{o.icon}{o.label}</span>
           </label>
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** A score as pictograms: filled up to the value, pale after it. */
+export function Score({ kind, value, max }: { kind: 'complexity' | 'spice'; value: number; max?: number }) {
+  const { t } = useApp();
+  return (
+    <span className={`score ${kind}`} {...(max ? { role: 'img', 'aria-label': `${t(kind)}: ${t(`${kind}${value}` as Key)}` } : { 'aria-hidden': true })}>
+      {Array.from({ length: max ?? value }, (_, n) => (
+        <span key={n} className={n < value ? undefined : 'off'}><Icon name={kind === 'spice' ? 'chili' : 'hat'} filled={n < value} /></span>
+      ))}
+      {!max && !value && <span className="off"><Icon name="chili" /></span>}
+    </span>
+  );
+}
+
+/** The controls for complexity and spiciness, used for the starting values and for the next meals. */
+export function Levels(props: {
+  complexity: Complexity; spice: Spice;
+  onComplexity: (value: Complexity) => void; onSpice: (value: Spice) => void;
+}) {
+  const { t } = useApp();
+  return (
+    <>
+      <Segmented label={t('complexity')} value={String(props.complexity)} onChange={(v) => props.onComplexity(Number(v) as Complexity)}
+        options={COMPLEXITY.map((n) => ({ value: String(n), label: t(`complexity${n}`), icon: <Score kind="complexity" value={n} /> }))} />
+      <Segmented label={t('spice')} value={String(props.spice)} onChange={(v) => props.onSpice(Number(v) as Spice)}
+        options={SPICE.map((n) => ({ value: String(n), label: t(`spice${n}`), icon: <Score kind="spice" value={n} /> }))} />
+    </>
   );
 }
 

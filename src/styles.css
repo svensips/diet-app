@@ -24,6 +24,9 @@
   --carbs: light-dark(#1fa6bf, #40c8e0);
   --fat: light-dark(#ff9500, #ff9f0a);
   --protein: light-dark(#34b356, #30d158);
+  --hat: light-dark(#3a3a3c, #e5e5ea);
+  --chili: light-dark(#e0312a, #ff5a50);
+  --faint: light-dark(#cfcfd6, #55555a);
   --tabbar: calc(76px + env(safe-area-inset-bottom));
   font: 17px/1.35 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -216,6 +219,20 @@ select { color: var(--soft); padding-right: 22px; cursor: pointer; background: u
 .checks input:checked + span { background: var(--tint-fill); color: #fff; font-weight: 600; }
 .checks input:focus-visible + span { outline: 3px solid var(--tint); outline-offset: 2px; }
 
+/* Complexity and spiciness */
+.score { display: inline-flex; vertical-align: middle; }
+.score.complexity { color: var(--hat); }
+.score.spice { color: var(--chili); }
+.score span { display: flex; }
+.score .icon { width: 18px; height: 18px; }
+.score .off { color: var(--faint); }
+.scores { display: flex; gap: 14px; }
+.energy ~ .scores { padding: 0 18px 16px; }
+.meal .scores { margin-top: 5px; }
+.segmented label span:has(> .score) { gap: 1px; padding-block: 6px; font-size: 13px; }
+.segmented label .score, .segmented label .score span { display: flex; min-height: 0; padding: 0; background: none !important; box-shadow: none; }
+.section .segmented:last-child { margin-bottom: 0; padding-bottom: 18px; }
+
 /* Meals */
 .meals-anchor { scroll-margin-top: 8px; }
 .meal header { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 8px 8px 16px; }
@@ -232,6 +249,9 @@ select { color: var(--soft); padding-right: 22px; cursor: pointer; background: u
 .meal h4 { font-size: 20px; font-weight: 700; margin: 18px 0 4px; }
 .meal h4 small { font-size: 15px; font-weight: 400; color: var(--soft); margin-left: 4px; }
 .meal .footnote { padding-inline: 0; margin-top: 10px; }
+.meal h5 { font-size: 15px; font-weight: 600; margin: 14px 0 4px; }
+.seasonings li { display: inline; color: var(--soft); font-size: 16px; }
+.seasonings li + li::before { content: ' · '; }
 .amounts li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; }
 .amounts li + li { border-top: 1px solid var(--line); }
 .amounts b { font-weight: 400; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums; }

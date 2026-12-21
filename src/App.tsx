@@ -10,6 +10,7 @@ import { Sliders } from './components/Sliders';
 import { Context, type AppContext, type Draft } from './context';
 import { DEFAULT_RANGES, defaultSettings } from './domain/defaults';
 import { convertBasis, effective, floors, including, isNarrow, misses, perMacro } from './domain/nutrition';
+import type { Complexity, Spice } from './domain/levels';
 import type { Basis, Ingredient, Meal, MealRequest, Range, Ranges, Settings } from './domain/types';
 import { failureKey, inLang, rangeText, translator, type Key } from './i18n';
 import { claudePlanner } from './services/claudePlanner';
@@ -30,6 +31,8 @@ interface Results {
 }
 /** Null means "use the default from Settings". */
 interface Portion {
+  complexity?: Complexity | null;
+  spice?: Spice | null;
   servings: number | null;
   basis: Basis | null;
 }
@@ -39,7 +42,7 @@ const signatureOf = ({ settings, ...rest }: MealRequest) => {
   const { mealCount, diet, allergies, neverUse, maxMinutes, equipment } = settings;
   return JSON.stringify([
     rest.ingredients.map((i) => [inLang(i.name, 'en'), i.kind, i.wanted, i.grams]),
-    rest.ranges, rest.basis, rest.servings, mealCount, diet, allergies, neverUse, maxMinutes, equipment,
+    rest.ranges, rest.basis, rest.servings, rest.complexity, rest.spice, mealCount, diet, allergies, neverUse, maxMinutes, equipment,
   ]);
 };
 
@@ -91,9 +94,11 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const t = useMemo(() => translator(lang), [lang]);
   const servings = portion.servings ?? settings.servings;
   const basis = portion.basis ?? settings.basis;
+  const complexity = portion.complexity ?? settings.complexity;
+  const spice = portion.spice ?? settings.spice;
   const floor = floors(ingredients, basis, servings);
   const ranges = effective(choice, floor);
-  const request: MealRequest = { ingredients, ranges, basis, servings, settings };
+  const request: MealRequest = { ingredients, ranges, basis, servings, complexity, spice, settings };
   const signature = signatureOf(request);
   const toggle = (key: keyof typeof open) => () => setOpen((o) => ({ ...o, [key]: !o[key] }));
 
@@ -210,12 +215,14 @@ function Main({ onDelete }: { onDelete: () => void }) {
             <Ingredients planner={planner} items={ingredients} open={open.ingredients} onToggle={toggle('ingredients')}
               onSave={(item) => setIngredients((list) => (list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item]))}
               onRemove={(id) => setIngredients((list) => list.filter((i) => i.id !== id))} />
-            <Sliders ranges={ranges} floor={floor} basis={basis} servings={servings} open={open.sliders} onToggle={toggle('sliders')}
+            <Sliders complexity={complexity} spice={spice} ranges={ranges} floor={floor} basis={basis} servings={servings} open={open.sliders} onToggle={toggle('sliders')}
               tip={widthTip}
               onRange={(macro, range) => {
                 setChoice({ ...choice, [macro]: range });
                 if (!isNarrow(range)) setWidthTip(false);
               }}
+              onComplexity={(value) => setPortion((p) => ({ ...p, complexity: value }))}
+              onSpice={(value) => setPortion((p) => ({ ...p, spice: value }))}
               onServings={(n) => setPortion((p) => ({ ...p, servings: n }))}
               onBasis={(next) => {
                 if (next === basis) return;
@@ -255,6 +262,9 @@ function Main({ onDelete }: { onDelete: () => void }) {
           onChange={(patch) => {
             const next = { ...settings, ...patch };
             setSettings(next);
+            // A new starting value applies right away, instead of an earlier choice next to the sliders.
+            if (patch.complexity !== undefined) setPortion((p) => ({ ...p, complexity: null }));
+            if (patch.spice !== undefined) setPortion((p) => ({ ...p, spice: null }));
             setNotKept(false);
             void store.current?.saveSettings(next);
           }}
