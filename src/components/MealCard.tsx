@@ -32,7 +32,7 @@ export function MealCard({ meal, basis }: { meal: Meal; basis: Basis }) {
       <div id={id} hidden={!open}>
         {open && (
           <>
-            <h4>{t('ingredients')} <small>{meal.servings} {t('servings').toLowerCase()}</small></h4>
+            <h4>{t('ingredients')} <small>{meal.servings} {t(meal.servings === 1 ? 'servingOne' : 'servingMany')}</small></h4>
             <ul className="amounts">
               {meal.ingredients.map((i, n) => (
                 <li key={n}><span>{inLang(i.name, lang)}{i.own && <mark>{t('yours')}</mark>}</span><b>{i.grams} g</b></li>

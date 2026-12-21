@@ -8,12 +8,12 @@ import { Context, type AppContext } from './context';
 import { DEFAULT_RANGES, defaultSettings } from './domain/defaults';
 import { convertBasis, effective, floors } from './domain/nutrition';
 import type { Basis, Ingredient, Meal, MealRequest, Ranges, Settings } from './domain/types';
-import { inLang, translator } from './i18n';
+import { failureKey, inLang, translator, type Key } from './i18n';
+import { claudePlanner } from './services/claudePlanner';
 import { examplePlanner } from './services/examplePlanner';
 import type { MealsResult } from './services/planner';
 import { clearStored, useStored } from './storage';
 
-const planner = examplePlanner;
 const TABS = ['recipes', 'saved', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 
@@ -28,7 +28,7 @@ interface Portion {
   servings: number | null;
   basis: Basis | null;
 }
-type Failure = Extract<MealsResult, { ok: false }>;
+type Failure = Extract<MealsResult, { ok: false }> | { reason: 'error'; text: Key };
 
 const signatureOf = ({ settings, ...rest }: MealRequest) => {
   const { mealCount, diet, allergies, neverUse, maxMinutes, equipment } = settings;
@@ -52,12 +52,14 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const [results, setResults] = useStored<Results | null>('results', null);
   const [saved, setSaved] = useStored<Meal[]>('saved', []);
   const [progress, setProgressAll] = useStored<Record<string, number>>('progress', {});
+  const [code, setCode] = useStored('code', '');
   const [tab, setTab] = useState<Tab>('recipes');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [removed, setRemoved] = useState<{ meal: Meal; index: number } | null>(null);
 
   const { lang } = settings;
+  const planner = useMemo(() => (code ? claudePlanner(code, lang) : examplePlanner), [code, lang]);
   const t = useMemo(() => translator(lang), [lang]);
   const servings = portion.servings ?? settings.servings;
   const basis = portion.basis ?? settings.basis;
@@ -79,12 +81,17 @@ function Main({ onDelete }: { onDelete: () => void }) {
   async function create() {
     setBusy(true);
     setFailure(null);
-    const result = await planner.createMeals(request);
-    if (result.ok) {
-      setResults({ meals: result.meals, basis, signature });
-    } else {
-      setResults(null);
-      setFailure(result);
+    try {
+      const result = await planner.createMeals(request);
+      if (result.ok) {
+        setResults({ meals: result.meals, basis, signature });
+      } else {
+        setResults(null);
+        setFailure(result);
+      }
+    } catch (error) {
+      // Earlier meals stay: they are still good to cook.
+      setFailure({ reason: 'error', text: failureKey(error) });
     }
     setBusy(false);
   }
@@ -127,6 +134,7 @@ function Main({ onDelete }: { onDelete: () => void }) {
             </button>
             <Section title={t('meals')} count={results?.meals.length} open={open.meals} onToggle={toggle('meals')}>
               <div aria-live="polite">
+                {busy && !planner.isExample && <p className="notice">{t('writing')}</p>}
                 {failure && <p className="error">{failureText(failure, t, lang)}</p>}
                 {!failure && !results && <p className="hint">{t('noMeals')}</p>}
                 {results && results.signature !== signature && <p className="notice">{t('stale')}</p>}
@@ -138,7 +146,7 @@ function Main({ onDelete }: { onDelete: () => void }) {
         {tab === 'saved' && (saved.length
           ? saved.map((meal) => <MealCard key={meal.id} meal={meal} basis="serving" />)
           : <p className="empty">{t('noSaved')}</p>)}
-        {tab === 'settings' && <SettingsTab onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))} onDelete={onDelete} />}
+        {tab === 'settings' && <SettingsTab code={code} onCode={setCode} onChange={(patch) => setSettings((s) => ({ ...s, ...patch }))} onDelete={onDelete} />}
       </main>
       {removed && (
         <div className="toast" role="status">
@@ -164,6 +172,7 @@ function failureText(failure: Failure, t: AppContext['t'], lang: Settings['lang'
   switch (failure.reason) {
     case 'range': return t(failure.suggest === 'higher' ? 'higherFail' : 'lowerFail', { x: t(failure.macro) });
     case 'conflict': return t('conflictFail', { x: inLang(failure.name, lang) });
+    case 'error': return t(failure.text);
     case 'filters': return t('filterFail');
   }
 }

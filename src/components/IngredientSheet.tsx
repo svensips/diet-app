@@ -1,12 +1,59 @@
 import { useRef, useState } from 'react';
 import { useApp } from '../context';
 import type { Ingredient, Kind } from '../domain/types';
-import { inLang } from '../i18n';
+import { failureKey, inLang, type Key } from '../i18n';
 import type { FoodInfo, Planner } from '../services/planner';
 import { chipClass } from './Ingredients';
 import { Segmented, Sheet } from './parts';
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+
+/**
+ * Keeps track of what the typed name stands for. The example planner answers while typing;
+ * Claude is asked only once, when the form is sent.
+ */
+export function useFood(planner: Planner, start: { name: string; info: FoodInfo | null; kind: Kind }) {
+  const [name, setName] = useState(start.name);
+  const [info, setInfo] = useState(start.info);
+  const [kind, setKind] = useState(start.kind);
+  const [chosen, setChosen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Key | null>(null);
+  const notFound: Key = planner.isExample ? 'unknownFood' : 'notFood';
+
+  return {
+    name, kind, busy, error,
+    /** Specific or generic is known once the food is. */
+    showKind: planner.isExample || info !== null,
+    change(value: string, found: FoodInfo | null) {
+      setName(value);
+      setInfo(found);
+      setError(null);
+      setChosen(false);
+      if (found) setKind(found.kind);
+    },
+    chooseKind(value: Kind) {
+      setKind(value);
+      setChosen(true);
+    },
+    /** The finished food, or null after showing why there is none. */
+    async resolve(): Promise<FoodInfo | null> {
+      if (info) return { ...info, kind };
+      if (!name.trim()) { setError(notFound); return null; }
+      setBusy(true);
+      try {
+        const found = planner.isExample ? null : await planner.lookup(name);
+        if (!found) { setError(notFound); return null; }
+        return chosen ? { ...found, kind } : found;
+      } catch (e) {
+        setError(failureKey(e));
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+  };
+}
 
 /** Name field with suggestions. Reports the food it recognises. */
 export function FoodField(props: { planner: Planner; value: string; onChange: (value: string, info: FoodInfo | null) => void }) {
@@ -19,6 +66,7 @@ export function FoodField(props: { planner: Planner; value: string; onChange: (v
         const value = e.target.value;
         latest.current = value;
         props.onChange(value, null);
+        if (!props.planner.isExample) return;
         const info = await props.planner.lookup(value);
         // A slow answer for an earlier name must not replace a newer one.
         if (info && latest.current === value) props.onChange(value, info);
@@ -53,35 +101,30 @@ export function IngredientSheet(props: {
 }) {
   const { t, lang } = useApp();
   const { item } = props;
-  const [name, setName] = useState(item ? inLang(item.name, lang) : '');
-  const [info, setInfo] = useState<FoodInfo | null>(item && { name: item.name, kind: item.kind, per100: item.per100 });
+  const food = useFood(props.planner, {
+    name: item ? inLang(item.name, lang) : '',
+    info: item && { name: item.name, kind: item.kind, per100: item.per100 },
+    kind: item?.kind ?? 'specific',
+  });
   const [wanted, setWanted] = useState(item?.wanted ?? true);
-  const [kind, setKind] = useState<Kind>(item?.kind ?? 'specific');
   const [grams, setGrams] = useState(item?.grams ? String(item.grams) : '');
-  const [tried, setTried] = useState(false);
-  const amount = Math.round(Number(grams));
-  const ready = info !== null && (!wanted || amount > 0);
 
   return (
     <Sheet title={t(item ? 'editIngredient' : 'addIngredient')} onClose={props.onClose}>
-      <form onSubmit={(e) => {
+      <form onSubmit={async (e) => {
         e.preventDefault();
-        setTried(true);
-        if (!ready) return;
+        const info = await food.resolve();
+        if (!info) return;
         props.onSave({
-          ...info, kind, wanted, id: item?.id ?? newId(), grams: wanted ? amount : 0,
+          ...info, wanted, id: item?.id ?? newId(), grams: wanted ? Math.round(Number(grams)) : 0,
           ...(item?.thumb ? { thumb: item.thumb } : {}),
         });
       }}>
         <Segmented hideLabel label={`${t('wanted')} / ${t('unwanted')}`} value={wanted ? 'yes' : 'no'} onChange={(v) => setWanted(v === 'yes')}
           options={[{ value: 'yes', label: t('wanted') }, { value: 'no', label: t('unwanted') }]} />
-        <FoodField planner={props.planner} value={name} onChange={(value, found) => {
-          setName(value);
-          setInfo(found);
-          if (found) setKind(found.kind);
-        }} />
-        {tried && !info && <p className="error" role="alert">{t('unknownFood')}</p>}
-        <KindField kind={kind} wanted={wanted} onChange={setKind} />
+        <FoodField planner={props.planner} value={food.name} onChange={food.change} />
+        {food.error && <p className="error" role="alert">{t(food.error)}</p>}
+        {food.showKind && <KindField kind={food.kind} wanted={wanted} onChange={food.chooseKind} />}
         {wanted && (
           <label className="field">
             <span>{t('totalAmount')} ({t('grams')})</span>
@@ -89,7 +132,7 @@ export function IngredientSheet(props: {
           </label>
         )}
         <div className="buttons">
-          <button type="submit" className="button primary">{t(item ? 'save' : 'add')}</button>
+          <button type="submit" className="button primary" disabled={food.busy}>{t(food.busy ? 'lookingUp' : item ? 'save' : 'add')}</button>
           {item && <button type="button" className="button" onClick={() => props.onRemove(item.id)}>{t('remove')}</button>}
         </div>
       </form>

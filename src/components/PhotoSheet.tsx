@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useApp } from '../context';
-import type { Ingredient, Kind } from '../domain/types';
+import type { Ingredient } from '../domain/types';
 import { inLang } from '../i18n';
-import type { FoodInfo, PhotoResult, Planner } from '../services/planner';
-import { FoodField, KindField, newId } from './IngredientSheet';
+import type { PhotoResult, Planner } from '../services/planner';
+import { FoodField, KindField, newId, useFood } from './IngredientSheet';
 import { Sheet } from './parts';
 
 export function PhotoSheet(props: {
@@ -17,9 +17,7 @@ export function PhotoSheet(props: {
 }) {
   const { t, lang } = useApp();
   const { result } = props;
-  const [name, setName] = useState(inLang(result.name, lang));
-  const [info, setInfo] = useState<FoodInfo | null>(result);
-  const [kind, setKind] = useState<Kind>(result.kind);
+  const food = useFood(props.planner, { name: inLang(result.name, lang), info: result, kind: result.kind });
   const [weight, setWeight] = useState(String(result.packageGrams));
   const [use, setUse] = useState(0);
   const max = Math.max(0, Math.min(5000, Math.round(Number(weight)) || 0));
@@ -27,20 +25,18 @@ export function PhotoSheet(props: {
 
   return (
     <Sheet title={t('photo')} onClose={props.onClose}>
-      <form onSubmit={(e) => {
+      <form onSubmit={async (e) => {
         e.preventDefault();
-        if (!info || amount < 1) return;
-        props.onSave({ id: newId(), name: info.name, per100: info.per100, kind, wanted: true, grams: amount, thumb: props.thumb });
+        if (amount < 1) return;
+        const info = await food.resolve();
+        if (!info) return;
+        props.onSave({ id: newId(), name: info.name, per100: info.per100, kind: info.kind, wanted: true, grams: amount, thumb: props.thumb });
       }}>
-        <img className="photo" src={props.image} alt={name} />
+        <img className="photo" src={props.image} alt={food.name} />
         {props.planner.isExample && <p className="hint">{t('examplePhoto')}</p>}
-        <FoodField planner={props.planner} value={name} onChange={(value, found) => {
-          setName(value);
-          setInfo(found);
-          if (found) setKind(found.kind);
-        }} />
-        {!info && <p className="error" role="status">{t('unknownFood')}</p>}
-        <KindField kind={kind} wanted onChange={setKind} />
+        <FoodField planner={props.planner} value={food.name} onChange={food.change} />
+        {food.error && <p className="error" role="alert">{t(food.error)}</p>}
+        {food.showKind && <KindField kind={food.kind} wanted onChange={food.chooseKind} />}
         <div className="use">
           <label htmlFor="photo-use">{t('useAmount')} <strong>{amount} g</strong></label>
           <div className="use-row">
@@ -56,7 +52,7 @@ export function PhotoSheet(props: {
           {result.weightGuessed && <p className="hint">{t('weightGuess')}</p>}
         </div>
         <div className="buttons">
-          <button type="submit" className="button primary" disabled={!info || amount < 1}>{t('add')}</button>
+          <button type="submit" className="button primary" disabled={food.busy || amount < 1}>{t(food.busy ? 'lookingUp' : 'add')}</button>
           <button type="button" className="button" onClick={props.onClose}>{t('cancel')}</button>
         </div>
       </form>

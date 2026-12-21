@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useApp } from '../context';
 import type { Ingredient } from '../domain/types';
-import { inLang } from '../i18n';
+import { failureKey, inLang, type Key } from '../i18n';
 import { shrink } from '../image';
 import type { PhotoResult, Planner } from '../services/planner';
 import { IngredientSheet } from './IngredientSheet';
@@ -10,7 +10,7 @@ import { PhotoSheet } from './PhotoSheet';
 
 export const chipClass = (i: Pick<Ingredient, 'kind' | 'wanted'>) => `chip ${i.wanted ? 'want' : 'avoid'}-${i.kind}`;
 
-type Photo = { state: 'reading'; image: string } | { state: 'ready'; image: string; thumb: string; result: PhotoResult } | { state: 'failed' };
+type Photo = { state: 'reading'; image: string } | { state: 'ready'; image: string; thumb: string; result: PhotoResult } | { state: 'failed'; reason: Key };
 
 export function Ingredients(props: {
   planner: Planner;
@@ -27,14 +27,21 @@ export function Ingredients(props: {
 
   async function readFile(file: File) {
     const run = ++latest.current;
+    let image: string;
+    let thumb: string;
     try {
-      const [image, thumb] = await Promise.all([shrink(file, 1280), shrink(file, 96)]);
+      [image, thumb] = await Promise.all([shrink(file, 1280), shrink(file, 96)]);
+    } catch {
+      if (run === latest.current) setPhoto({ state: 'failed', reason: 'photoFailed' });
+      return;
+    }
+    try {
       if (run !== latest.current) return;
       setPhoto({ state: 'reading', image });
       const result = await props.planner.readPhoto(image);
       if (run === latest.current) setPhoto({ state: 'ready', image, thumb, result });
-    } catch {
-      if (run === latest.current) setPhoto({ state: 'failed' });
+    } catch (error) {
+      if (run === latest.current) setPhoto({ state: 'failed', reason: failureKey(error) });
     }
   }
   const closePhoto = () => { latest.current++; setPhoto(null); };
@@ -79,7 +86,7 @@ export function Ingredients(props: {
       {(photo?.state === 'reading' || photo?.state === 'failed') && (
         <Sheet title={t('photo')} onClose={closePhoto}>
           {photo.state === 'reading' && <img className="photo" src={photo.image} alt="" />}
-          <p role="status">{t(photo.state === 'reading' ? 'reading' : 'photoFailed')}</p>
+          <p role="status">{t(photo.state === 'reading' ? 'reading' : photo.reason)}</p>
         </Sheet>
       )}
     </Section>
