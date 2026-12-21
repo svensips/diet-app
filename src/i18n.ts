@@ -39,6 +39,13 @@ const en = {
   busyError: 'Claude is busy, or the credit has run out. Try again in a moment.',
   refused: 'Claude would not answer that. Try different ingredients.',
   failed: 'Something went wrong. Try again.',
+  notAllowed: 'Claude is not allowed here yet. Reload the page, try again and allow Claude when asked.',
+  usageLimit: 'You have reached the usage limit of your Claude plan. Try again later.',
+  signedOut: 'You are signed out of Claude. Sign in and try again.',
+  noPhotos: 'Photos cannot be read here. Add the ingredient by name.',
+  account: 'Recipes and photo reading use your own Claude account and count toward its limits.',
+  accountData: 'Saved meals and settings are kept with this page in your Claude account. Ingredients and slider positions stay on this device.',
+  notKept: 'This could not be saved to your account. It is only on this device for now.',
   connection: 'Claude', connected: 'Connected. Claude writes your recipes and reads your photos.',
   notConnected: 'Enter your access code to get recipes from Claude. Without it you see example recipes.',
   accessCode: 'Access code', connect: 'Connect', connecting: 'Checking…', disconnect: 'Disconnect',
@@ -101,6 +108,13 @@ const nl: Record<Key, string> = {
   busyError: 'Claude is druk, of het tegoed is op. Probeer het zo nog eens.',
   refused: 'Claude wilde dit niet beantwoorden. Probeer andere ingrediënten.',
   failed: 'Er ging iets mis. Probeer het opnieuw.',
+  notAllowed: 'Claude heeft hier nog geen toestemming. Herlaad de pagina, probeer opnieuw en sta Claude toe als daarom wordt gevraagd.',
+  usageLimit: 'Je hebt de gebruikslimiet van je Claude-abonnement bereikt. Probeer het later opnieuw.',
+  signedOut: 'Je bent uitgelogd bij Claude. Log in en probeer het opnieuw.',
+  noPhotos: 'Foto’s kunnen hier niet worden gelezen. Voeg het ingrediënt op naam toe.',
+  account: 'Recepten en fotoherkenning gebruiken je eigen Claude-account en tellen mee voor de limieten daarvan.',
+  accountData: 'Bewaarde maaltijden en instellingen staan bij deze pagina in je Claude-account. Ingrediënten en schuifstanden blijven op dit apparaat.',
+  notKept: 'Dit kon niet in je account worden bewaard. Het staat voorlopig alleen op dit apparaat.',
   connection: 'Claude', connected: 'Verbonden. Claude schrijft je recepten en leest je foto’s.',
   notConnected: 'Vul je toegangscode in om recepten van Claude te krijgen. Zonder code zie je voorbeeldrecepten.',
   accessCode: 'Toegangscode', connect: 'Verbinden', connecting: 'Controleren…', disconnect: 'Verbinding verbreken',
@@ -139,6 +153,10 @@ export function failureKey(error: unknown): Key {
     case 'not_food': return 'notFood';
     case 'not_configured': return 'notConfigured';
     case 'busy': return 'busyError';
+    case 'not_allowed': return 'notAllowed';
+    case 'usage_limit': return 'usageLimit';
+    case 'signed_out': return 'signedOut';
+    case 'no_photos': return 'noPhotos';
     case 'bad_request': return 'failed';
     default: return code;
   }

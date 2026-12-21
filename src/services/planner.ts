@@ -19,11 +19,13 @@ export type MealsResult =
   | { ok: false; reason: 'filters' };
 
 export type ErrorCode =
-  | 'unauthorized' | 'not_configured' | 'bad_request' | 'not_food' | 'busy' | 'refused' | 'failed';
+  | 'unauthorized' | 'not_configured' | 'bad_request' | 'not_food' | 'busy' | 'refused' | 'failed'
+  // Only in the browser: no server reached, or the viewer's own Claude account said no.
+  | 'offline' | 'not_allowed' | 'usage_limit' | 'signed_out' | 'no_photos';
 
-/** Thrown by a planner that could not answer. "offline" means our server was not reached. */
+/** Thrown when there is no usable answer. */
 export class PlannerError extends Error {
-  constructor(readonly code: ErrorCode | 'offline') {
+  constructor(readonly code: ErrorCode) {
     super(code);
   }
 }

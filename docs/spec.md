@@ -140,6 +140,10 @@ One TypeScript project holds both the screens and a small server. The server exi
 
 Saved meals live in the database, so they survive a lost phone and appear on other devices. The current ingredients, slider positions and cooking progress stay on the phone.
 
+### Two ways to reach Claude
+
+Version 1 runs as a page inside Claude. Recipes and photo reading use the viewer's own Claude plan, so there is no API key, and saved meals and settings are kept privately with the page. The server, hosting and login described here are the second way, for a real iPhone app or people without Claude.
+
 ### Growing into an iPhone app
 
 The later iPhone app can reuse this app instead of starting over. Capacitor packages a web app like this one as an App Store app and gives it the iPhone camera. The screens and nutrition rules stay the same, and the app keeps talking to the same server. An Apple developer account and a Mac or a cloud build service are needed at that point.

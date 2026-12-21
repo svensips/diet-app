@@ -3,12 +3,12 @@ import type { z } from 'zod';
 import { defaultSettings } from '../src/domain/defaults';
 import { mealMacros, misses } from '../src/domain/nutrition';
 import type { Ingredient } from '../src/domain/types';
-import { PlannerFailure } from './errors';
-import type { Ask } from './claude';
+import type { Ask } from '../src/planning/ask';
+import { PlannerError } from '../src/services/planner';
 import { endpoint } from './http';
-import { lookup, readPhoto } from './ingredients';
-import { createMeals, describe as describeRequest, finish } from './meals';
-import { LookupRequest, MealsRequest, PhotoRequest, type RawMeal } from './schemas';
+import { lookup, readPhoto } from '../src/planning/ingredients';
+import { createMeals, describe as describeRequest, finish } from '../src/planning/meals';
+import { LookupRequest, MealsRequest, PhotoRequest, type RawMeal } from '../src/planning/schemas';
 
 const RICE = { carbs: 78, fat: 0.7, protein: 7 };
 const CHICKEN = { carbs: 0, fat: 2.6, protein: 23 };
@@ -85,7 +85,7 @@ describe('creating meals', () => {
       .toEqual({ ok: false, reason: 'range', macro: 'carbs', suggest: 'lower' });
   });
   it('keeps good meals when the correction fails', async () => {
-    const result = await createMeals(reply({ meals: [raw(), bad] }, new PlannerFailure('busy')), request({}, { mealCount: 2 }));
+    const result = await createMeals(reply({ meals: [raw(), bad] }, new PlannerError('busy')), request({}, { mealCount: 2 }));
     expect(result.ok && result.meals).toHaveLength(1);
   });
 });
@@ -100,7 +100,7 @@ describe('ingredients', () => {
   it('sends the photo as an image and returns the weight', async () => {
     const ask = reply({ ...food, package_grams: 999.6, weight_guessed: true });
     expect(await readPhoto(ask, { image: 'data:image/jpeg;base64,AAAA', lang: 'nl' })).toMatchObject({ packageGrams: 1000, weightGuessed: true });
-    expect(JSON.stringify(ask.mock.calls[0])).toContain('"data":"AAAA"');
+    expect(JSON.stringify(ask.mock.calls[0])).toContain('base64,AAAA');
     expect(PhotoRequest.safeParse({ image: 'https://example.com/a.jpg', lang: 'nl' }).success).toBe(false);
   });
 });

@@ -14,7 +14,17 @@ npm run build          # type check and production build
 npm run build:preview  # one self-contained HTML file in dist-preview/
 ```
 
-## Connect Claude
+## Two ways to use Claude
+
+| | Inside Claude | On your own server |
+| --- | --- | --- |
+| Paid by | The Claude plan of whoever opens the page | API credit, billed per use |
+| Built with | `npm run build:preview`, published as a Claude artifact | `npm run build`, hosted on Vercel |
+| Saved meals | With the page, private per person | On the device for now |
+
+The first is in use now. The second is ready for a real iPhone app or for people without Claude.
+
+## Connect your own server
 
 1. Create an API key in the [Claude Console](https://platform.claude.com) and set a monthly spend limit there. This is billed separately from a Claude subscription.
 2. Copy `.env.example` to `.env`, then fill in the key and an access code of at least 16 characters.
@@ -31,6 +41,8 @@ To put the app online, import the repository in Vercel and add the same two valu
 | `src/domain` | Types and nutrition rules, with no screen or network code |
 | `src/services` | The `Planner` interface and the example planner behind it |
 | `api` | The server's addresses, one file each |
-| `server` | Access check, Claude requests and meal checks |
+| `server` | Access check and requests to the Claude API |
+| `src/planning` | Instructions for Claude and the checks on its answers, shared by both ways |
+| `src/artifact` | Claude and storage inside a Claude artifact |
 | `src/components` | The screens |
 | `src/i18n.ts` | All English and Dutch app text |
