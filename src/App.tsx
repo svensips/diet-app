@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { accountPlanner } from './artifact/accountPlanner';
 import { AccountStore } from './artifact/accountStore';
 import { use } from './artifact/runtime';
 import { Ingredients } from './components/Ingredients';
 import { MealCard } from './components/MealCard';
 import { Icon, Section } from './components/parts';
+import { Recipe } from './components/Recipe';
 import { SettingsTab, type LastRun } from './components/SettingsTab';
 import { Sliders } from './components/Sliders';
 import { Waiting } from './components/Waiting';
@@ -26,7 +27,6 @@ type Tab = (typeof TABS)[number];
 
 interface Results {
   meals: Meal[];
-  basis: Basis;
   /** The request these meals answer, to notice later changes. */
   signature: string;
 }
@@ -74,15 +74,19 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const [model, setModel] = useStored<string | null | undefined>('model', undefined);
   const [code, setCode] = useStored('code', '');
   const [tab, setTab] = useState<Tab>('recipes');
+  /** The recipe that is open on its own page. */
+  const [page, setPage] = useState<Meal | null>(null);
+  const listScroll = useRef(0);
   /** Set while meals are being made. */
   const [making, setMaking] = useState<{ stop: AbortController; ready: number; count: number; names: string[]; since: number } | null>(null);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const writing = useRef(new Set<string>());
+  /** The version of each meal whose steps are being written. */
+  const writing = useRef(new Map<string, Meal>());
   const savedNow = useRef(saved);
   savedNow.current = saved;
   const mealsRef = useRef<HTMLDivElement>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [removed, setRemoved] = useState<{ meal: Meal; index: number } | null>(null);
+  const [removed, setRemoved] = useState<{ text: Key; undo: () => void } | null>(null);
 
   const { lang } = settings;
   const [hasClaude, setHasClaude] = useState(IN_CLAUDE);
@@ -132,6 +136,8 @@ function Main({ onDelete }: { onDelete: () => void }) {
     // Opens once. The setters are stable and the first `saved` is the one to move.
   }, []);
   useEffect(() => { window.scrollTo(0, 0); setRemoved(null); }, [tab]);
+  const pageId = page?.id;
+  useLayoutEffect(() => { window.scrollTo(0, pageId ? 0 : listScroll.current); }, [pageId]);
   const isMaking = making !== null;
   useEffect(() => {
     if (isMaking) mealsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -152,11 +158,13 @@ function Main({ onDelete }: { onDelete: () => void }) {
     setMaking({ stop, ready, count: settings.mealCount, names: [], since });
     setFailure(null);
     try {
-      const result = await planner.createMeals(request, (meal) => {
+      const goal = { ranges: request.ranges, basis: request.basis };
+      const result = await planner.createMeals(request, (made) => {
+        const meal = { ...made, goal };
         // Earlier meals make place when the first new one is there.
         const first = ready++ === 0;
         if (first) firstAfter = seconds();
-        setResults((old) => ({ basis, signature, meals: first || !old ? [meal] : [...old.meals, meal] }));
+        setResults((old) => ({ signature, meals: first || !old ? [meal] : [...old.meals, meal] }));
         setMaking((m) => m && { ...m, ready });
       }, stop.signal, (names) => setMaking((m) => m && { ...m, names }));
       if (ready && !stop.signal.aborted) setLastRun({ first: firstAfter, total: seconds() });
@@ -171,21 +179,42 @@ function Main({ onDelete }: { onDelete: () => void }) {
     setMaking(null);
   }
 
+  /** Changes a meal everywhere it is shown, and in the account when it is saved. */
+  function patchMeal(id: string, patch: (meal: Meal) => Meal) {
+    const put = (list: Meal[]) => list.map((m) => (m.id === id ? patch(m) : m));
+    setResults((r) => r && { ...r, meals: put(r.meals) });
+    setPage((m) => (m?.id === id ? patch(m) : m));
+    setSaved(put);
+    const kept = savedNow.current.find((m) => m.id === id);
+    if (kept) void store.current?.saveMeal(patch(kept), Date.now());
+  }
+
+  function changeMeal(old: Meal, next: Meal) {
+    // An example has no one to write new steps.
+    const meal = planner.isExample && !next.steps.length ? { ...next, steps: old.steps } : next;
+    const done = progress[old.id] ?? 0;
+    const setDone = (n: number) => setProgressAll((p) => ({ ...p, [old.id]: n }));
+    if (!meal.steps.length) setDone(0);
+    patchMeal(old.id, () => meal);
+    setRemoved({ text: 'mealChanged', undo: () => { patchMeal(old.id, () => old); setDone(done); } });
+  }
+
   async function needSteps(meal: Meal) {
-    if (meal.steps.length || writing.current.has(meal.id)) return;
-    writing.current.add(meal.id);
-    const show = (draft: Draft) => setDrafts((d) => ({ ...d, [meal.id]: draft }));
+    // Steps for an earlier version of the recipe are of no use to a changed one.
+    const recipe = (m: Meal) => JSON.stringify([m.ingredients, m.seasonings]);
+    const busy = writing.current.get(meal.id);
+    if (meal.steps.length || (busy && recipe(busy) === recipe(meal))) return;
+    writing.current.set(meal.id, meal);
+    const current = () => writing.current.get(meal.id) === meal;
+    const show = (draft: Draft) => current() && setDrafts((d) => ({ ...d, [meal.id]: draft }));
     show({ steps: [] });
     try {
-      const done = { ...meal, steps: await planner.writeSteps(meal, settings, (steps) => show({ steps })) };
-      const put = (list: Meal[]) => list.map((m) => (m.id === meal.id ? done : m));
-      setResults((r) => r && { ...r, meals: put(r.meals) });
-      setSaved(put);
-      if (savedNow.current.some((m) => m.id === meal.id)) void store.current?.saveMeal(done, Date.now());
+      const steps = await planner.writeSteps(meal, settings, (draft) => show({ steps: draft }));
+      patchMeal(meal.id, (m) => (recipe(m) === recipe(meal) ? { ...m, steps } : m));
     } catch (error) {
       show({ steps: [], error: failureKey(error) });
     }
-    writing.current.delete(meal.id);
+    if (current()) writing.current.delete(meal.id);
   }
 
   const app: AppContext = {
@@ -197,9 +226,20 @@ function Main({ onDelete }: { onDelete: () => void }) {
       setSaved(index < 0 ? [meal, ...saved] : saved.filter((m) => m.id !== meal.id));
       setNotKept(false);
       void (index < 0 ? store.current?.saveMeal(meal, Date.now()) : store.current?.removeMeal(meal.id));
-      setRemoved(index < 0 ? null : { meal, index });
+      setRemoved(index < 0 ? null : {
+        text: 'mealRemoved',
+        undo: () => {
+          setSaved((list) => [...list.slice(0, index), meal, ...list.slice(index)]);
+          void store.current?.saveMeal(meal, Date.now());
+        },
+      });
       // A saved meal is complete, so it can be cooked later without Claude.
       if (index < 0) void needSteps(meal);
+    },
+    openMeal: (meal) => {
+      listScroll.current = window.scrollY;
+      setRemoved(null);
+      setPage(meal);
     },
     setProgress: (id, done) => setProgressAll((p) => ({ ...p, [id]: done })),
   };
@@ -212,19 +252,22 @@ function Main({ onDelete }: { onDelete: () => void }) {
 
   return (
     <Context.Provider value={app}>
-      <NavTitle key={tab} text={t(tab)} />
-      <header className="top">
-        <h1>{t(tab)}</h1>
-        {planner.isExample && <p>{t('example')}</p>}
-      </header>
+      {!page && <NavTitle key={tab} text={t(tab)} />}
+      {!page && (
+        <header className="top">
+          <h1>{t(tab)}</h1>
+          {planner.isExample && <p>{t('example')}</p>}
+        </header>
+      )}
       <main>
         {notKept && <p className="notice" role="alert">{t('notKept')}</p>}
-        {tab === 'recipes' && (
+        {page && <Recipe key={page.id} meal={page} planner={planner} back={t(tab)} onBack={() => { setRemoved(null); setPage(null); }} onChange={(next) => changeMeal(page, next)} />}
+        {!page && tab === 'recipes' && (
           <>
             <Ingredients planner={planner} items={ingredients} open={open.ingredients} onToggle={toggle('ingredients')}
               onSave={(item) => setIngredients((list) => (list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item]))}
               onRemove={(id) => setIngredients((list) => list.filter((i) => i.id !== id))} />
-            <Sliders complexity={complexity} spice={spice} ranges={ranges} floor={floor} basis={basis} servings={servings} open={open.sliders} onToggle={toggle('sliders')}
+            <Sliders complexity={complexity} spice={spice} ranges={ranges} floor={floor} ingredients={ingredients} basis={basis} servings={servings} open={open.sliders} onToggle={toggle('sliders')}
               tip={widthTip}
               onRange={(macro, range) => {
                 setChoice({ ...choice, [macro]: range });
@@ -258,7 +301,7 @@ function Main({ onDelete }: { onDelete: () => void }) {
                 {making && <p className="sr">{t('writing')}</p>}
               </div>
               {making && <Waiting key={making.since} since={making.since} thinking={!making.ready && !making.names.length} />}
-              {shown.map((meal) => <MealCard key={meal.id} meal={meal} basis={results!.basis} />)}
+              {shown.map((meal) => <MealCard key={meal.id} meal={meal} />)}
               {making && Array.from({ length: Math.max(0, (open.meals ? making.count : 1) - making.ready) }, (_, n) => (
                 <div key={n} className="card meal-wait"><i />{making.names[n]
                   ? <span><strong>{making.names[n]}</strong>{t('beingWritten')}</span>
@@ -267,10 +310,10 @@ function Main({ onDelete }: { onDelete: () => void }) {
             </Section>
           </>
         )}
-        {tab === 'saved' && (saved.length
-          ? saved.map((meal) => <MealCard key={meal.id} meal={meal} basis="serving" />)
+        {!page && tab === 'saved' && (saved.length
+          ? saved.map((meal) => <MealCard key={meal.id} meal={meal} />)
           : <div className="empty"><Icon name="saved" /><p>{t('noSaved')}</p></div>)}
-        {tab === 'settings' && <SettingsTab code={code} onCode={setCode} inClaude={IN_CLAUDE} lastRun={lastRun} model={model} keptOnline={keptOnline}
+        {!page && tab === 'settings' && <SettingsTab code={code} onCode={setCode} inClaude={IN_CLAUDE} lastRun={lastRun} model={model} keptOnline={keptOnline}
           onChange={(patch) => {
             const next = { ...settings, ...patch };
             setSettings(next);
@@ -286,17 +329,13 @@ function Main({ onDelete }: { onDelete: () => void }) {
       </main>
       {removed && (
         <div className="toast" role="status">
-          {t('mealRemoved')}
-          <button type="button" onClick={() => {
-            setSaved((list) => [...list.slice(0, removed.index), removed.meal, ...list.slice(removed.index)]);
-            void store.current?.saveMeal(removed.meal, Date.now());
-            setRemoved(null);
-          }}>{t('undo')}</button>
+          {t(removed.text)}
+          <button type="button" onClick={() => { removed.undo(); setRemoved(null); }}>{t('undo')}</button>
         </div>
       )}
       <nav className="tabs">
         {TABS.map((name) => (
-          <button key={name} type="button" aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>
+          <button key={name} type="button" aria-current={tab === name ? 'page' : undefined} onClick={() => { listScroll.current = 0; setPage(null); setTab(name); }}>
             <Icon name={name} filled={tab === name} /><span>{t(name)}</span>
           </button>
         ))}

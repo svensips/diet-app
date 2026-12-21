@@ -2,6 +2,12 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-21: New weights change the steps without Claude
+
+The app wrote every amount in the steps itself, as "36 g rice", so it can find and replace them. That is instant and costs no usage. Only a different set of ingredients needs new steps. If an amount cannot be found, Claude writes the steps again as well.
+
+Each new meal remembers the ranges it was made for, because the sliders may have moved since.
+
 ## 2026-12-21: Less waiting for elaborate and hot meals
 
 At the highest levels, meals took very long. Meals that were not exactly the asked level were held back until the end, and elaborate meals often missed the ranges, which meant a second full round. In a test with six typical elaborate meals and 60 combinations of ranges, only 32% could be made to fit. Now:

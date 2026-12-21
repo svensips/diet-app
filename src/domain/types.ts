@@ -86,6 +86,8 @@ export interface Meal {
   spice?: Spice;
   /** Empty until the meal is opened or saved for the first time. */
   steps: Step[];
+  /** What was asked for, to show when a changed recipe no longer fits. Missing on older meals. */
+  goal?: { ranges: Ranges; basis: Basis };
   /** The language Claude wrote it in. */
   lang?: Lang;
 }
