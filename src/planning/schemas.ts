@@ -35,8 +35,20 @@ export const MealsRequest = z.object({
     maxMinutes: z.int().min(0).max(600),
     equipment: z.array(z.enum(EQUIPMENT)),
     keepAwake: z.boolean(),
+    speed: z.enum(['normal', 'fastest']),
   }),
 });
+
+export const StepsRequest = z.object({
+  name,
+  minutes: z.number(),
+  servings: z.int().min(1).max(8),
+  ingredients: z.array(z.object({ name, grams: z.number() })).min(1).max(40),
+  lang,
+  equipment: z.array(z.enum(EQUIPMENT)),
+  fastest: z.boolean(),
+});
+export type StepsRequest = z.infer<typeof StepsRequest>;
 
 /** What Claude returns. */
 export const LookupReply = z.object({
@@ -51,21 +63,18 @@ export const PhotoReply = LookupReply.extend({
   weight_guessed: z.boolean().describe('false only when the weight is readable in the photo'),
 });
 
-export const MealsReply = z.object({
-  meals: z.array(z.object({
-    name: z.string(),
-    minutes: z.number().describe('Total time including preparation'),
-    ingredients: z.array(z.object({
-      user_ingredient: z.number().nullable().describe('Number of the wanted ingredient this is, or null when you added it'),
-      name: z.string(),
-      grams: z.number().describe('For the whole recipe'),
-      per100: macros,
-      allergens: z.array(z.enum(ALLERGENS)),
-    })),
-    steps: z.array(z.object({
-      text: z.string(),
-      timer_minutes: z.number().nullable().describe('Only for a step with a waiting or cooking time'),
-    })),
-  })),
+/** One meal, without its steps. Ingredients are short lists, because every word Claude writes takes time. */
+export const RawMeal = z.object({
+  name: text,
+  minutes: z.number(),
+  ingredients: z.array(
+    z.tuple([z.number().nullable(), text, z.number(), z.number(), z.number(), z.number(), z.array(z.string())])
+      .transform(([userIngredient, name, grams, carbs, fat, protein, allergens]) => ({
+        userIngredient, name, grams, per100: { carbs, fat, protein }, allergens,
+      })),
+  ).min(1).max(40),
 });
-export type RawMeal = z.infer<typeof MealsReply>['meals'][number];
+export type RawMeal = z.infer<typeof RawMeal>;
+
+export const RawStep = z.object({ text: z.string().min(1).max(2000), minutes: z.number().nullish() });
+export type RawStep = z.infer<typeof RawStep>;

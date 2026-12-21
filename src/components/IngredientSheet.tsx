@@ -60,9 +60,9 @@ export function FoodField(props: { planner: Planner; value: string; onChange: (v
   const { t, lang } = useApp();
   const latest = useRef('');
   return (
-    <label className="field">
+    <label className="row">
       <span>{t('name')}</span>
-      <input id="food-name" type="text" list="food-names" autoComplete="off" value={props.value} onChange={async (e) => {
+      <input id="food-name" type="text" placeholder={t('neverUseHint')} list="food-names" autoComplete="off" value={props.value} onChange={async (e) => {
         const value = e.target.value;
         latest.current = value;
         props.onChange(value, null);
@@ -87,7 +87,7 @@ export function KindField(props: { kind: Kind; wanted: boolean; onChange: (kind:
     <div className={`kind ${chipClass(props).replace('chip ', '')}`}>
       <Segmented hideLabel label={`${t('specific')} / ${t('generic')}`} value={props.kind} onChange={props.onChange}
         options={[{ value: 'specific', label: t('specific') }, { value: 'generic', label: t('generic') }]} />
-      <p className="hint">{hint}</p>
+      <p className="footnote">{hint}</p>
     </div>
   );
 }
@@ -110,8 +110,9 @@ export function IngredientSheet(props: {
   const [grams, setGrams] = useState(item?.grams ? String(item.grams) : '');
 
   return (
-    <Sheet title={t(item ? 'editIngredient' : 'addIngredient')} onClose={props.onClose}>
-      <form onSubmit={async (e) => {
+    <Sheet title={t(item ? 'editIngredient' : 'addIngredient')} onClose={props.onClose}
+      action={{ form: 'food-form', label: t(item ? 'save' : 'add'), busy: food.busy }}>
+      <form id="food-form" onSubmit={async (e) => {
         e.preventDefault();
         const info = await food.resolve();
         if (!info) return;
@@ -122,19 +123,22 @@ export function IngredientSheet(props: {
       }}>
         <Segmented hideLabel label={`${t('wanted')} / ${t('unwanted')}`} value={wanted ? 'yes' : 'no'} onChange={(v) => setWanted(v === 'yes')}
           options={[{ value: 'yes', label: t('wanted') }, { value: 'no', label: t('unwanted') }]} />
-        <FoodField planner={props.planner} value={food.name} onChange={food.change} />
+        <div className="card list">
+          <FoodField planner={props.planner} value={food.name} onChange={food.change} />
+          {wanted && (
+            <label className="row">
+              <span>{t('amount')}</span>
+              <span className="unit">
+                <input id="food-grams" type="number" inputMode="numeric" min="1" max="5000" required placeholder="0" aria-label={`${t('amount')} (${t('grams')})`}
+                  value={grams} onChange={(e) => setGrams(e.target.value)} />g
+              </span>
+            </label>
+          )}
+        </div>
+        {wanted && <p className="footnote">{t('amountNote')}</p>}
         {food.error && <p className="error" role="alert">{t(food.error)}</p>}
         {food.showKind && <KindField kind={food.kind} wanted={wanted} onChange={food.chooseKind} />}
-        {wanted && (
-          <label className="field">
-            <span>{t('totalAmount')} ({t('grams')})</span>
-            <input id="food-grams" type="number" inputMode="numeric" min="1" max="5000" required value={grams} onChange={(e) => setGrams(e.target.value)} />
-          </label>
-        )}
-        <div className="buttons">
-          <button type="submit" className="button primary" disabled={food.busy}>{t(food.busy ? 'lookingUp' : item ? 'save' : 'add')}</button>
-          {item && <button type="button" className="button" onClick={() => props.onRemove(item.id)}>{t('remove')}</button>}
-        </div>
+        {item && <button type="button" className="card row-button danger" onClick={() => props.onRemove(item.id)}>{t('remove')}</button>}
       </form>
     </Sheet>
   );

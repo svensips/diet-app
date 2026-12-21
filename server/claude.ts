@@ -1,35 +1,26 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import type { Ask } from '../src/planning/ask.js';
+import { objectReader, type Ask, type Write } from '../src/planning/ask.js';
 import { PlannerError } from '../src/services/planner.js';
 
 const MODEL = 'claude-opus-5-6';
 
-/** Sends one request and returns a reply that matches the schema, or throws a PlannerError. */
-export const askWith = (client: Anthropic): Ask => async ({ schema, system, content, image, effort, maxTokens }) => {
+export interface Claude {
+  ask: Ask;
+  write: Write;
+}
+
+const COMMON = {
+  model: MODEL,
+  // If a safety filter declines by mistake, another Claude model answers instead.
+  betas: ['server-side-fallback-2026-07-01'],
+  fallbacks: 'default',
+} satisfies Partial<Anthropic.Beta.MessageCreateParams>;
+
+/** Turns every failure into a PlannerError. */
+async function guard<T>(run: () => Promise<T>): Promise<T> {
   try {
-    const message = await client.beta.messages.stream({
-      model: MODEL,
-      max_tokens: maxTokens,
-      system,
-      messages: [{
-        role: 'user',
-        content: [
-          ...(image ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: image.slice(image.indexOf(',') + 1) } }] : []),
-          { type: 'text', text: content },
-        ],
-      }],
-      output_config: { effort, format: betaZodOutputFormat(schema) },
-      // If a safety filter declines by mistake, another Claude model answers instead.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-    }).finalMessage();
-    if (message.stop_reason === 'refusal') throw new PlannerError('refused');
-    if (message.stop_reason !== 'end_turn' || !message.parsed_output) {
-      console.error('No usable reply from Claude:', message.stop_reason);
-      throw new PlannerError('failed');
-    }
-    return message.parsed_output;
+    return await run();
   } catch (error) {
     if (error instanceof PlannerError) throw error;
     // Status only: messages can repeat what the user sent.
@@ -45,4 +36,44 @@ export const askWith = (client: Anthropic): Ask => async ({ schema, system, cont
     console.error('Unreadable reply from Claude:', error instanceof Error ? error.name : 'unknown');
     throw new PlannerError('failed');
   }
-};
+}
+
+function checkStop(reason: string | null) {
+  if (reason === 'refusal') throw new PlannerError('refused');
+  if (reason !== 'end_turn') {
+    console.error('No usable reply from Claude:', reason);
+    throw new PlannerError('failed');
+  }
+}
+
+export const claudeWith = (client: Anthropic): Claude => ({
+  ask: ({ schema, system, content, image, maxTokens }) => guard(async () => {
+    const message = await client.beta.messages.stream({
+      ...COMMON,
+      max_tokens: maxTokens,
+      system,
+      messages: [{
+        role: 'user',
+        content: [
+          ...(image ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: image.slice(image.indexOf(',') + 1) } }] : []),
+          { type: 'text', text: content },
+        ],
+      }],
+      output_config: { effort: 'low', format: betaZodOutputFormat(schema) },
+    }).finalMessage();
+    checkStop(message.stop_reason);
+    if (!message.parsed_output) throw new PlannerError('failed');
+    return message.parsed_output;
+  }),
+  write: ({ system, content, maxTokens, signal, onObject }) => guard(async () => {
+    const stream = client.beta.messages.stream({
+      ...COMMON, max_tokens: maxTokens, system, messages: [{ role: 'user', content }], output_config: { effort: 'low' },
+    }, signal ? { signal } : {});
+    stream.on('text', objectReader(onObject));
+    try {
+      checkStop((await stream.finalMessage()).stop_reason);
+    } catch (error) {
+      if (!signal?.aborted) throw error;
+    }
+  }),
+});

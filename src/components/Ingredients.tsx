@@ -49,7 +49,7 @@ export function Ingredients(props: {
 
   return (
     <Section title={t('ingredients')} count={props.items.length} open={props.open} onToggle={props.onToggle}>
-      {props.items.length === 0 ? <p className="hint">{t('noIngredients')}</p> : (
+      {props.items.length === 0 ? <p className="hint pad">{t('noIngredients')}</p> : (
         <ul className={`chips${props.open ? '' : ' one-line'}`}>
           {props.items.map((item) => (
             <li key={item.id}>
@@ -64,9 +64,9 @@ export function Ingredients(props: {
           ))}
         </ul>
       )}
-      <div className="buttons">
-        <button type="button" className="button" onClick={() => setEditing('new')}><Icon name="plus" />{t('addIngredient')}</button>
-        <label className="button">
+      <div className="actions">
+        <button type="button" onClick={() => setEditing('new')}><Icon name="plus" />{t('addIngredient')}</button>
+        <label>
           <Icon name="camera" />{t('photo')}
           <input id="photo-input" className="sr" type="file" accept="image/*" onChange={(e) => {
             const file = e.target.files?.[0];

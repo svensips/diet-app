@@ -21,7 +21,7 @@ function toInfo(reply: z.infer<typeof LookupReply>): FoodInfo {
 
 export async function lookup(ask: Ask, request: z.infer<typeof LookupRequest>): Promise<FoodInfo> {
   const reply = await ask({
-    schema: LookupReply, system: RULES, effort: 'low', maxTokens: 4000,
+    schema: LookupReply, system: RULES, maxTokens: 4000,
     content: `Ingredient typed by the user: ${JSON.stringify(request.name)}\nLanguage for the name: ${LANGUAGE[request.lang]}`,
   });
   if (!reply.is_food) throw new PlannerError('not_food');
@@ -30,7 +30,7 @@ export async function lookup(ask: Ask, request: z.infer<typeof LookupRequest>): 
 
 export async function readPhoto(ask: Ask, request: z.infer<typeof PhotoRequest>): Promise<PhotoResult> {
   const reply = await ask({
-    schema: PhotoReply, effort: 'low', maxTokens: 6000,
+    schema: PhotoReply, maxTokens: 6000,
     system: `${RULES}
 - The photo shows one ingredient. If there are several, take the most prominent one.
 - Read the net weight from the package if it is visible. Otherwise estimate it from the size and usual packaging, and set weight_guessed to true. Always give a weight above 0 for food.`,

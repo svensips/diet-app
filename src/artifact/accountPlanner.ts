@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import type { Lang } from '../domain/types';
-import type { Ask } from '../planning/ask';
+import { objectReader, type Ask, type Write } from '../planning/ask';
 import { lookup, readPhoto } from '../planning/ingredients';
-import { createMeals } from '../planning/meals';
+import { createMeals, writeSteps } from '../planning/meals';
+import { stepsRequest } from '../planning/stepsRequest';
 import { PlannerError, type ErrorCode, type Planner } from '../services/planner';
 import { use, type Sample } from './runtime';
 
@@ -29,7 +30,7 @@ function codeOf(error: unknown): ErrorCode {
 }
 
 /** Asks Claude on the account of whoever has the page open. */
-export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async ({ schema, system, content, image, effort }) => {
+export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async ({ schema, system, content, image }) => {
   const sample = await load();
   if (!sample) throw new PlannerError('not_allowed');
   if (image && !(await sample.limits().catch(() => null))?.images) throw new PlannerError('no_photos');
@@ -39,8 +40,9 @@ export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async
       `${system}\n\nReply with only one JSON value that matches this JSON Schema:\n${JSON.stringify(z.toJSONSchema(schema))}\n\n${content}`,
       {
         ...(image ? { images: [toBlob(image)] } : {}),
-        // The same ingredient has the same values tomorrow. New meals must be new.
-        cache: effort === 'low' ? { gcTime: DAY } : false,
+        effort: 'low',
+        // The same ingredient has the same values tomorrow.
+        cache: { gcTime: DAY },
       },
     );
   } catch (error) {
@@ -51,8 +53,30 @@ export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async
   return parsed.data;
 };
 
+/** Smaller than the platform's everyday model, so it writes faster. */
+const FASTEST = { model: 'claude-haiku-5-5', modelTier: 'quick' } as const;
+
+/** Lets Claude write on the account of whoever has the page open. */
+export const writeWithAccount = (load: () => Promise<Sample | null>): Write => async ({ system, content, fastest, signal, onObject }) => {
+  const sample = await load();
+  if (!sample) throw new PlannerError('not_allowed');
+  const read = objectReader(onObject);
+  try {
+    await sample(`${system}\n\n${content}`, {
+      // Little thinking up front, so the first words come sooner. A new request must give something new.
+      effort: 'low', cache: false, onText: ({ delta }) => read(delta),
+      ...(signal ? { signal } : {}), ...(fastest ? FASTEST : {}),
+    });
+  } catch (error) {
+    if (signal?.aborted) return;
+    throw new PlannerError(codeOf(error));
+  }
+};
+
 export function accountPlanner(lang: Lang): Planner {
-  const ask = askWithAccount(() => use('sample'));
+  const load = () => use('sample');
+  const ask = askWithAccount(load);
+  const write = writeWithAccount(load);
   return {
     isExample: false,
     suggestions: () => [],
@@ -65,6 +89,7 @@ export function accountPlanner(lang: Lang): Planner {
       }
     },
     readPhoto: (image) => readPhoto(ask, { image, lang }),
-    createMeals: (request) => createMeals(ask, request),
+    createMeals: (request, onMeal, signal) => createMeals(write, request, onMeal, signal),
+    writeSteps: (meal, settings, onSteps) => writeSteps(write, stepsRequest(meal, settings), onSteps),
   };
 }

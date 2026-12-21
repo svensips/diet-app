@@ -24,8 +24,9 @@ export function PhotoSheet(props: {
   const amount = Math.min(use, max);
 
   return (
-    <Sheet title={t('photo')} onClose={props.onClose}>
-      <form onSubmit={async (e) => {
+    <Sheet title={t('addIngredient')} onClose={props.onClose}
+      action={{ form: 'photo-form', label: t('add'), busy: food.busy, disabled: amount < 1 }}>
+      <form id="photo-form" onSubmit={async (e) => {
         e.preventDefault();
         if (amount < 1) return;
         const info = await food.resolve();
@@ -33,11 +34,11 @@ export function PhotoSheet(props: {
         props.onSave({ id: newId(), name: info.name, per100: info.per100, kind: info.kind, wanted: true, grams: amount, thumb: props.thumb });
       }}>
         <img className="photo" src={props.image} alt={food.name} />
-        {props.planner.isExample && <p className="hint">{t('examplePhoto')}</p>}
-        <FoodField planner={props.planner} value={food.name} onChange={food.change} />
+        {props.planner.isExample && <p className="footnote">{t('examplePhoto')}</p>}
+        <div className="card list"><FoodField planner={props.planner} value={food.name} onChange={food.change} /></div>
         {food.error && <p className="error" role="alert">{t(food.error)}</p>}
         {food.showKind && <KindField kind={food.kind} wanted onChange={food.chooseKind} />}
-        <div className="use">
+        <div className="card use">
           <label htmlFor="photo-use">{t('useAmount')} <strong>{amount} g</strong></label>
           <div className="use-row">
             <span>0</span>
@@ -49,12 +50,8 @@ export function PhotoSheet(props: {
                 value={weight} onChange={(e) => setWeight(e.target.value)} />g
             </span>
           </div>
-          {result.weightGuessed && <p className="hint">{t('weightGuess')}</p>}
         </div>
-        <div className="buttons">
-          <button type="submit" className="button primary" disabled={food.busy || amount < 1}>{t(food.busy ? 'lookingUp' : 'add')}</button>
-          <button type="button" className="button" onClick={props.onClose}>{t('cancel')}</button>
-        </div>
+        {result.weightGuessed && <p className="footnote">{t('weightGuess')}</p>}
       </form>
     </Sheet>
   );

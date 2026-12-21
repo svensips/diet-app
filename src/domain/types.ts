@@ -47,6 +47,8 @@ export interface Settings {
   maxMinutes: number;
   equipment: Equipment[];
   keepAwake: boolean;
+  /** "fastest" lets a smaller model write the recipes. */
+  speed: 'normal' | 'fastest';
 }
 
 export interface MealIngredient {
@@ -68,7 +70,10 @@ export interface Meal {
   minutes: number;
   servings: number;
   ingredients: MealIngredient[];
+  /** Empty until the meal is opened or saved for the first time. */
   steps: Step[];
+  /** The language Claude wrote it in. */
+  lang?: Lang;
 }
 
 export interface MealRequest {

@@ -1,4 +1,4 @@
-import type { Kind, Macro, Macros, Meal, MealRequest, Text } from '../domain/types.js';
+import type { Kind, Macro, Macros, Meal, MealRequest, Settings, Step, Text } from '../domain/types.js';
 
 export interface FoodInfo {
   name: Text;
@@ -32,12 +32,15 @@ export class PlannerError extends Error {
 
 /**
  * Everything the screens need from Claude. The example planner implements it
- * without a network, and the Claude planner through our server.
+ * without a network. The others ask Claude, on the viewer's own account or through our server.
  */
 export interface Planner {
   isExample: boolean;
   suggestions(): Text[];
   lookup(name: string): Promise<FoodInfo | null>;
   readPhoto(image: string): Promise<PhotoResult>;
-  createMeals(request: MealRequest): Promise<MealsResult>;
+  /** Reports each meal as soon as it is ready. Its steps may still be empty. */
+  createMeals(request: MealRequest, onMeal: (meal: Meal) => void, signal: AbortSignal): Promise<MealsResult>;
+  /** Writes the steps of a meal that has none. `onSteps` gets all steps so far. */
+  writeSteps(meal: Meal, settings: Settings, onSteps: (steps: Step[]) => void): Promise<Step[]>;
 }

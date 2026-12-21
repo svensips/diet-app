@@ -2,8 +2,14 @@
 export interface SampleOptions {
   images?: Blob[];
   cache?: boolean | { gcTime?: number };
+  onText?: (update: { text: string; delta: string }) => void;
+  signal?: AbortSignal;
+  effort?: 'low' | 'medium' | 'high';
+  model?: string;
+  modelTier?: 'quick' | 'default' | 'complex';
 }
 export interface Sample {
+  (input: string, options?: SampleOptions): Promise<{ text: string; truncated: boolean }>;
   json(input: string, options?: SampleOptions): Promise<unknown>;
   limits(): Promise<{ images?: { maxCount: number } }>;
 }

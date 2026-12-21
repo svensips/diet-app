@@ -1,33 +1,35 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useApp } from '../context';
 import { kcal, mealMacros } from '../domain/nutrition';
 import { MACROS, type Basis, type Meal } from '../domain/types';
 import { inLang } from '../i18n';
 import { Cooking } from './Cooking';
-import { Icon } from './parts';
+import { Icon, Ring } from './parts';
 
 export function MealCard({ meal, basis }: { meal: Meal; basis: Basis }) {
-  const { t, lang, isSaved, toggleSaved } = useApp();
+  const { t, lang, isSaved, toggleSaved, needSteps } = useApp();
   const [open, setOpen] = useState(false);
   const id = useId();
   const macros = mealMacros(meal, basis);
   const saved = isSaved(meal.id);
+  // Only when opened: most meals are looked at once and never cooked.
+  useEffect(() => { if (open) needSteps(meal); }, [open]);
   return (
-    <article className="meal">
+    <article className={`card meal${open ? ' open' : ''}`}>
       <header>
-        <h3>
-          <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{inLang(meal.name, lang)}</button>
-        </h3>
+        <Ring macros={macros}><b>{Math.round(kcal(macros))}</b><small>{t('kcal')}</small></Ring>
+        <div>
+          <h3>
+            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{inLang(meal.name, lang)}</button>
+          </h3>
+          <p className="meal-facts"><Icon name="clock" />{meal.minutes} {t('min')} · {t(basis === 'serving' ? 'perServingShort' : 'perRecipeShort')}</p>
+        </div>
         <button type="button" className="icon-button" aria-pressed={saved} aria-label={t(saved ? 'unsaveMeal' : 'saveMeal')} onClick={() => toggleSaved(meal)}>
           <Icon name="saved" filled={saved} />
         </button>
       </header>
-      <p className="meal-facts">
-        <strong>{Math.round(kcal(macros))} kcal</strong> <span>{t(basis === 'serving' ? 'perServingShort' : 'perRecipeShort')}</span>
-        <span>{meal.minutes} {t('min')}</span>
-      </p>
       <dl className="values">
-        {MACROS.map((m) => <div key={m}><dt>{t(m)}</dt><dd>{Math.round(macros[m])} g</dd></div>)}
+        {MACROS.map((m) => <div key={m} className={m}><dt>{t(m)}</dt><dd>{Math.round(macros[m])} g</dd></div>)}
       </dl>
       <div id={id} hidden={!open}>
         {open && (
@@ -39,7 +41,7 @@ export function MealCard({ meal, basis }: { meal: Meal; basis: Basis }) {
               ))}
             </ul>
             <Cooking meal={meal} />
-            <p className="hint">{t('estimate')}</p>
+            <p className="footnote">{t('estimate')}</p>
           </>
         )}
       </div>

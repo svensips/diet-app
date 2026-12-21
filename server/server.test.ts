@@ -3,32 +3,48 @@ import type { z } from 'zod';
 import { defaultSettings } from '../src/domain/defaults';
 import { mealMacros, misses } from '../src/domain/nutrition';
 import type { Ingredient } from '../src/domain/types';
-import type { Ask } from '../src/planning/ask';
+import type { Ask, Write } from '../src/planning/ask';
+import { objectReader } from '../src/planning/ask';
 import { PlannerError } from '../src/services/planner';
 import { endpoint } from './http';
 import { lookup, readPhoto } from '../src/planning/ingredients';
-import { createMeals, describe as describeRequest, finish } from '../src/planning/meals';
-import { LookupRequest, MealsRequest, PhotoRequest, type RawMeal } from '../src/planning/schemas';
+import { createMeals, describe as describeRequest, finish, writeSteps } from '../src/planning/meals';
+import { LookupRequest, MealsRequest, PhotoRequest, RawMeal, type StepsRequest } from '../src/planning/schemas';
 
-const RICE = { carbs: 78, fat: 0.7, protein: 7 };
 const CHICKEN = { carbs: 0, fat: 2.6, protein: 23 };
-const OIL = { carbs: 0, fat: 100, protein: 0 };
 const chicken: Ingredient = { id: 'a', name: { en: 'chicken breast', nl: 'kipfilet' }, kind: 'specific', wanted: true, grams: 150, per100: CHICKEN };
 
 const request = (patch = {}, settings = {}): z.infer<typeof MealsRequest> => ({
   ingredients: [chicken], ranges: { carbs: 9, fat: 3, protein: 7 }, basis: 'serving', servings: 1,
   settings: { ...defaultSettings('en'), mealCount: 1, ...settings }, ...patch,
 });
-const raw = (patch: Partial<RawMeal> = {}): RawMeal => ({
+/** What Claude writes: [number, name, grams, carbs, fat, protein, allergens]. */
+type Line = [number | null, string, number, number, number, number, string[]];
+const written = (patch: { name?: string; minutes?: number; ingredients?: Line[] } = {}) => ({
   name: 'Chicken rice', minutes: 20,
-  ingredients: [
-    { user_ingredient: 1, name: 'chicken breast', grams: 150, per100: CHICKEN, allergens: [] },
-    { user_ingredient: null, name: 'rice', grams: 75, per100: RICE, allergens: [] },
-    { user_ingredient: null, name: 'olive oil', grams: 10, per100: OIL, allergens: [] },
-  ],
-  steps: [{ text: 'Cook {2}.', timer_minutes: 12 }, { text: 'Fry {1} in {3}.', timer_minutes: null }],
+  ingredients: [[1, 'chicken breast', 150, 0, 2.6, 23, []], [null, 'rice', 75, 78, 0.7, 7, []], [null, 'olive oil', 10, 0, 100, 0, []]] as Line[],
   ...patch,
 });
+const raw = (patch?: Parameters<typeof written>[0]) => RawMeal.parse(written(patch));
+const withRice = (grams: number, allergens: string[] = [], first: number | null = 1) => ({
+  ingredients: written().ingredients.map((i) => (i[1] === 'rice' ? i.with(2, grams).with(6, allergens) : i[0] === 1 ? i.with(0, first) : i) as Line),
+});
+/** Each reply is the list of objects Claude writes, or an error. */
+const writer = (...replies: (unknown[] | Error)[]) => {
+  const calls: Parameters<Write>[0][] = [];
+  let written = 0;
+  const write: Write = async (options) => {
+    calls.push(options);
+    const next = replies.shift();
+    if (next instanceof Error) throw next;
+    for (const object of next ?? []) {
+      if (options.signal?.aborted) return;
+      written++;
+      options.onObject(object);
+    }
+  };
+  return { write, calls, count: () => written };
+};
 const reply = (...replies: unknown[]) => {
   const mock = vi.fn(async () => {
     const next = replies.shift();
@@ -39,54 +55,93 @@ const reply = (...replies: unknown[]) => {
 };
 
 describe('finishing a meal', () => {
-  it('fine-tunes only what Claude added, and writes the final amounts in the steps', () => {
+  it('fine-tunes only what Claude added', () => {
     const { meal, problems } = finish(raw(), request()); // starts at 58 g carbs, range 45 to 50
     expect(problems).toEqual([]);
     expect(misses(mealMacros(meal, 'serving'), request().ranges)).toEqual([]);
     expect(meal.ingredients[0]).toMatchObject({ grams: 150, own: true });
-    expect(meal.steps[0]!.text).toBe(`Cook ${meal.ingredients[1]!.grams} g rice.`);
-    expect(meal.steps[0]!.timerMinutes).toBe(12);
   });
   it('restores the exact amount and values of a specific ingredient', () => {
-    const changed = raw();
-    changed.ingredients[0] = { ...changed.ingredients[0]!, grams: 90, per100: { carbs: 0, fat: 0, protein: 40 } };
+    const changed = raw({ ingredients: [[1, 'chicken breast', 90, 0, 0, 40, []], ...written().ingredients.slice(1)] });
     expect(finish(changed, request()).meal.ingredients[0]).toMatchObject({ grams: 150, per100: CHICKEN });
   });
   it.each([
-    ['a missing wanted ingredient', raw({ ingredients: raw().ingredients.map((i) => ({ ...i, user_ingredient: null })) }), {}, 'used 0 times'],
-    ['an allergen', raw({ ingredients: raw().ingredients.map((i) => ({ ...i, allergens: ['nuts' as const] })) }), { allergies: ['nuts'] }, 'contains nuts'],
+    ['a missing wanted ingredient', raw(withRice(75, [], null)), {}, 'used 0 times'],
+    ['an allergen', raw(withRice(75, ['Nuts'])), { allergies: ['nuts'] }, 'contains Nuts'],
     ['a never-use item', raw(), { neverUse: ['Rice'] }, 'rice is unwanted'],
     ['too much time', raw({ minutes: 60 }), { maxMinutes: 30 }, 'takes 60 minutes'],
-    ['an unknown reference', raw({ steps: [{ text: 'Mix {1} {2} {3} {9}', timer_minutes: null }] }), {}, 'does not exist'],
-    ['an ingredient no step uses', raw({ steps: [{ text: 'Fry {1} with {2}', timer_minutes: null }] }), {}, 'no step uses {3}'],
   ])('rejects %s', (_, meal, settings, problem) => {
     expect(finish(meal, request({}, settings)).problems.join()).toContain(problem);
   });
   it('tells Claude the ranges for the whole recipe', () => {
     const text = JSON.parse(describeRequest(request({ servings: 2 })));
     expect(text.whole_recipe_ranges_in_grams).toEqual({ carbs: [90, 100], fat: [30, 40], protein: [70, 80] });
+    // 150 g chicken already has 34.5 g protein of the 75 g in the middle.
+    expect(text.still_to_fill_in_grams).toEqual({ carbs: 95, fat: 31, protein: 41 });
   });
 });
 
 describe('creating meals', () => {
-  const bad = raw({ ingredients: raw().ingredients.map((i) => (i.name === 'rice' ? { ...i, grams: 5 } : i)) });
-  it('asks once when everything fits', async () => {
-    const ask = reply({ meals: [raw()] });
-    expect(await createMeals(ask, request())).toMatchObject({ ok: true });
-    expect(ask).toHaveBeenCalledTimes(1);
+  const bad = written(withRice(5));
+  const none = () => {};
+  it('reports each meal at once and stops when there are enough', async () => {
+    const claude = writer([written(), written({ name: 'Second' }), written({ name: 'Spare' })]);
+    const seen: string[] = [];
+    await createMeals(claude.write, request({}, { mealCount: 2 }), (m) => seen.push(String(m.name)));
+    expect(seen).toEqual(['Chicken rice', 'Second']);
+    expect(claude.calls).toHaveLength(1);
+    expect(claude.count()).toBe(2);
   });
   it('sends a miss back once with the reason', async () => {
-    const ask = reply({ meals: [bad] }, { meals: [raw()] });
-    expect(await createMeals(ask, request())).toMatchObject({ ok: true });
-    expect(JSON.stringify(ask.mock.calls[1])).toContain('carbs is');
+    const claude = writer([bad], [written()]);
+    expect(await createMeals(claude.write, request(), none)).toMatchObject({ ok: true });
+    expect(claude.calls[1]!.content).toContain('carbs is');
   });
   it('explains which nutrient missed after two tries', async () => {
-    expect(await createMeals(reply({ meals: [bad] }, { meals: [bad] }), request()))
+    expect(await createMeals(writer([bad], [bad]).write, request(), none))
       .toEqual({ ok: false, reason: 'range', macro: 'carbs', suggest: 'lower' });
   });
   it('keeps good meals when the correction fails', async () => {
-    const result = await createMeals(reply({ meals: [raw(), bad] }, new PlannerError('busy')), request({}, { mealCount: 2 }));
+    const result = await createMeals(writer([written(), bad], new PlannerError('busy')).write, request({}, { mealCount: 2 }), none);
     expect(result.ok && result.meals).toHaveLength(1);
+  });
+  it('fails when Claude writes nothing usable, and asks nothing more once stopped', async () => {
+    await expect(createMeals(writer([{ name: 1 }], []).write, request(), none)).rejects.toMatchObject({ code: 'failed' });
+    const claude = writer([written()], [written()]);
+    const stop = new AbortController();
+    const result = await createMeals(claude.write, request({}, { mealCount: 3 }), () => stop.abort(), stop.signal);
+    expect(result.ok && result.meals).toHaveLength(1);
+    expect(claude.calls).toHaveLength(1);
+  });
+});
+
+describe('writing steps', () => {
+  const recipe: StepsRequest = {
+    name: 'Chicken rice', minutes: 20, servings: 1, lang: 'en', equipment: ['hob'], fastest: false,
+    ingredients: [{ name: 'chicken breast', grams: 150 }, { name: 'rice', grams: 61 }],
+  };
+  const cook = { text: 'Cook {2}.', minutes: 12 };
+  const fry = { text: 'Fry {1}.', minutes: null };
+  it('fills in the final amounts and reports steps as they come', async () => {
+    const seen: number[] = [];
+    const steps = await writeSteps(writer([cook, fry]).write, recipe, (s) => seen.push(s.length));
+    expect(steps).toEqual([{ text: 'Cook 61 g rice.', timerMinutes: 12 }, { text: 'Fry 150 g chicken breast.' }]);
+    expect(seen).toEqual([1, 2]);
+  });
+  it('asks once more when an ingredient was forgotten', async () => {
+    const claude = writer([cook], [cook, fry]);
+    expect(await writeSteps(claude.write, recipe, () => {})).toHaveLength(2);
+    expect(claude.calls[1]!.content).toContain('never used {1}');
+    expect(await writeSteps(writer([cook], new PlannerError('busy')).write, recipe, () => {})).toHaveLength(1);
+  });
+});
+
+describe('reading objects while they arrive', () => {
+  it('copes with pieces, fences, lists, line breaks and braces in text', () => {
+    const seen: unknown[] = [];
+    const read = objectReader((o) => seen.push(o));
+    for (const c of '```json\n[{"a": "{1} \\"x}",\n "b": {"c": 1}},\n{oops}, {"d": 2}]\n```') read(c);
+    expect(seen).toEqual([{ a: '{1} "x}', b: { c: 1 } }, { d: 2 }]);
   });
 });
 
@@ -109,7 +164,7 @@ describe('access', () => {
   const CODE = 'a-long-test-access-code';
   const send = (code?: string, body: unknown = { name: 'zalm', lang: 'nl' }) => {
     const run = vi.fn(async () => ({ ok: true }));
-    const post = endpoint(LookupRequest, run, reply());
+    const post = endpoint(LookupRequest, run, () => ({ ask: reply(), write: writer().write }));
     const headers = code ? { authorization: `Bearer ${code}` } : undefined;
     return post(new Request('http://localhost/api/lookup', { method: 'POST', headers, body: JSON.stringify(body) }))
       .then((r) => ({ status: r.status, ran: run.mock.calls.length }));

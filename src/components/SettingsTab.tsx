@@ -27,16 +27,29 @@ export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOn
     <div className="settings">
       <section>
         <h2>{t('general')}</h2>
+        <div className="card list">
         <Segmented label={t('language')} value={settings.lang} onChange={(lang) => onChange({ lang })}
           options={[{ value: 'nl', label: 'Nederlands' }, { value: 'en', label: 'English' }]} />
         <Segmented label={t('appearance')} value={settings.appearance} onChange={(appearance) => onChange({ appearance })}
           options={[{ value: 'system', label: t('system') }, { value: 'light', label: t('light') }, { value: 'dark', label: t('dark') }]} />
+        </div>
       </section>
 
-      {inClaude ? <section><h2>{t('connection')}</h2><p className="hint">{t('account')}</p></section> : <Connection code={code} onCode={onCode} />}
+      {inClaude ? (
+        <section>
+          <h2>{t('connection')}</h2>
+          <div className="card list">
+            <Segmented label={t('speed')} value={settings.speed} onChange={(speed) => onChange({ speed })}
+              options={[{ value: 'normal', label: t('normal') }, { value: 'fastest', label: t('fastest') }]} />
+          </div>
+          <p className="footnote">{t('speedNote')}</p>
+          <p className="footnote">{t('account')}</p>
+        </section>
+      ) : <Connection code={code} onCode={onCode} />}
 
       <section>
         <h2>{t('newMeals')}</h2>
+        <div className="card list">
         <Counter label={t('mealCount')} value={settings.mealCount} min={1} max={5} onChange={(mealCount) => onChange({ mealCount })} />
         <Counter label={t('defaultServings')} value={settings.servings} min={1} max={8} onChange={(servings) => onChange({ servings })} />
         <Segmented label={t('defaultBasis')} value={settings.basis} onChange={(basis) => onChange({ basis })}
@@ -47,10 +60,12 @@ export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOn
             {TIMES.map((m) => <option key={m} value={m}>{m ? `${m} ${t('min')}` : t('noLimit')}</option>)}
           </select>
         </label>
+        </div>
       </section>
 
       <section>
         <h2>{t('food')}</h2>
+        <div className="card list">
         <label className="row">
           <span>{t('diet')}</span>
           <select id="diet" value={settings.diet} onChange={(e) => onChange({ diet: e.target.value as Diet })}>
@@ -58,7 +73,9 @@ export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOn
           </select>
         </label>
         <Checks label={t('allergies')} options={ALLERGENS} value={settings.allergies} onChange={(allergies) => onChange({ allergies })} />
-        <p className="hint">{t('allergyNote')}</p>
+        </div>
+        <p className="footnote">{t('allergyNote')}</p>
+        <div className="card list">
         <form className="never" onSubmit={(e) => {
           e.preventDefault();
           const name = avoid.trim();
@@ -83,23 +100,26 @@ export function SettingsTab({ onChange, onDelete, code, onCode, inClaude, keptOn
             ))}
           </ul>
         )}
+        </div>
       </section>
 
       <section>
         <h2>{t('kitchen')}</h2>
+        <div className="card list">
         <Checks label={t('equipment')} options={EQUIPMENT} value={settings.equipment} onChange={(equipment) => onChange({ equipment })} />
         <label className="row">
           <span>{t('keepAwake')}</span>
           <input id="keep-awake" type="checkbox" className="switch" checked={settings.keepAwake} onChange={(e) => onChange({ keepAwake: e.target.checked })} />
         </label>
+        </div>
       </section>
 
       <section>
         <h2>{t('data')}</h2>
-        <p className="hint">{t(keptOnline ? 'accountData' : 'dataNote')}</p>
-        <button type="button" className="button danger" onClick={() => (sure ? onDelete() : setSure(true))} onBlur={() => setSure(false)}>
+        <button type="button" className="card row-button danger" onClick={() => (sure ? onDelete() : setSure(true))} onBlur={() => setSure(false)}>
           {t(sure ? 'deleteSure' : 'deleteAll')}
         </button>
+        <p className="footnote">{t(keptOnline ? 'accountData' : 'dataNote')}</p>
       </section>
     </div>
   );
@@ -113,9 +133,9 @@ function Connection({ code, onCode }: { code: string; onCode: (code: string) => 
   return (
     <section>
       <h2>{t('connection')}</h2>
-      <p className="hint">{t(code ? 'connected' : 'notConnected')}</p>
-      {code ? <button type="button" className="button" onClick={() => onCode('')}>{t('disconnect')}</button> : (
-        <form className="never" onSubmit={async (e) => {
+      <p className="footnote">{t(code ? 'connected' : 'notConnected')}</p>
+      {code ? <button type="button" className="card row-button" onClick={() => onCode('')}>{t('disconnect')}</button> : (
+        <form className="card never" onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
           setError(null);
