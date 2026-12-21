@@ -2,6 +2,12 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-21: Ranges have two ends
+
+A range is stored as `from` and `to` in steps of 5 g, and `to` is null when there is no maximum. Null survives JSON, and `Infinity` does not. The app still reads the single number that older versions stored.
+
+The browser's own range input has one knob, so `RangeSlider` handles touch itself. It only moves relative to where the finger started, which keeps a scroll that begins on a slider from changing it. The hold gesture is invisible, so tapping the amount does the same.
+
 ## 2026-12-21: Meals first, steps when opened
 
 Creating meals was slow because Claude calculated the amounts, wrote every recipe in full, and showed nothing until all were done. Now:

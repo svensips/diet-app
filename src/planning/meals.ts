@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { fitAmounts } from '../domain/fit.js';
-import { distance, high, low, mealMacros, misses, targetMacros, totalMacros } from '../domain/nutrition.js';
-import { ALLERGENS, MACROS, type Meal, type MealIngredient, type MealRequest, type Step } from '../domain/types.js';
+import { distance, divisor, high, low, mealMacros, misses, targets, totalMacros } from '../domain/nutrition.js';
+import { ALLERGENS, MACROS, type Macro, type Meal, type MealIngredient, type MealRequest, type Step } from '../domain/types.js';
 import { PlannerError, type MealsResult } from '../services/planner.js';
 import type { Write } from './ask.js';
 import { LANGUAGE } from './ingredients.js';
@@ -11,7 +11,7 @@ type Request = z.infer<typeof MealsRequest>;
 
 const SYSTEM = `You think of meals for a meal planning app. Someone is waiting, so start writing straight away.
 
-The app does the arithmetic. It changes the amounts of the ingredients you add, between 0.4 and 2.5 times, until the carbs, fat and protein are right. So do not calculate. Give sensible amounts by feel, and make sure the right amounts exist: next to the wanted ingredients, include something that is mostly carbs, something that is mostly fat and something that is mostly protein, unless little or none of it is left to fill. Then choose lean or low-carb additions instead.
+The app does the arithmetic. It changes the amounts of the ingredients you add, between 0.4 and 2.5 times, until the carbs, fat and protein are right. So do not calculate. Give sensible amounts by feel, and make sure the right amounts exist: next to the wanted ingredients, include something that is mostly carbs, something that is mostly fat and something that is mostly protein, unless little or none of it is left to fill. Ranges are [minimum, maximum], and a maximum of null means more is fine too. Where little is left, choose lean or low-carb additions instead.
 
 Rules for each meal
 - Use every wanted ingredient exactly once, with its number and exactly the grams given. For a generic one, choose an actual food from that group, and give that food's name and values.
@@ -41,17 +41,17 @@ const DIET_ALLERGENS = { everything: [], pescatarian: [], vegetarian: ['fish', '
 
 export function describe(request: Request): string {
   const { settings, ranges, basis, servings } = request;
-  const factor = basis === 'serving' ? servings : 1;
+  const factor = divisor(basis, servings);
+  const whole = (m: Macro) => [low(ranges[m]) * factor, ranges[m].to === null ? null : high(ranges[m]) * factor] as const;
   const wanted = request.ingredients.filter((i) => i.wanted);
   const unwanted = request.ingredients.filter((i) => !i.wanted);
-  const target = targetMacros(ranges, basis, servings);
   const filled = totalMacros(wanted);
   return JSON.stringify({
     language: LANGUAGE[settings.lang],
     servings,
-    whole_recipe_ranges_in_grams: Object.fromEntries(MACROS.map((m) => [m, [low(ranges[m]) * factor, high(ranges[m]) * factor]])),
+    whole_recipe_ranges_in_grams: Object.fromEntries(MACROS.map((m) => [m, whole(m)])),
     // Worked out here, because Claude would have to stop and calculate it.
-    still_to_fill_in_grams: Object.fromEntries(MACROS.map((m) => [m, Math.max(0, Math.round(target[m] - filled[m]))])),
+    still_to_fill_in_grams: Object.fromEntries(MACROS.map((m) => [m, whole(m).map((g) => g && Math.max(0, Math.round(g - filled[m])))])),
     wanted_ingredients: wanted.map((i, n) => ({ number: n + 1, name: nameOf(i.name, settings.lang), kind: i.kind, grams: i.grams, per100: i.per100 })),
     unwanted_ingredients: [
       ...unwanted.map((i) => ({ name: nameOf(i.name, settings.lang), kind: i.kind })),
@@ -110,12 +110,12 @@ export function finish(raw: RawMeal, request: Request): { meal: Meal; problems: 
   fits(fitAmounts(
     added.map((i) => ({ per100: i.per100, grams: i.grams, min: i.grams * 0.4, max: i.grams * 2.5 })),
     totalMacros(ingredients.filter((i) => i.own)),
-    targetMacros(ranges, basis, servings),
+    targets(ranges, basis, servings),
     fits,
   ));
   const macros = mealMacros(meal, basis);
   for (const m of misses(macros, ranges)) {
-    problems.push(`${m} is ${macros[m].toFixed(1)} g, outside ${low(ranges[m])} to ${high(ranges[m])} g ${basis === 'serving' ? 'per serving' : 'for the whole recipe'}`);
+    problems.push(`${m} is ${macros[m].toFixed(1)} g, outside ${low(ranges[m])} to ${ranges[m].to === null ? 'any' : high(ranges[m])} g ${basis === 'serving' ? 'per serving' : 'for the whole recipe'}`);
   }
 
   return { meal, problems };
@@ -171,7 +171,7 @@ These meals were accepted, so write different ones: ${JSON.stringify(good.map((m
   const macros = mealMacros(nearest, basis);
   const macro = misses(macros, ranges)[0];
   return macro
-    ? { ok: false, reason: 'range', macro, suggest: macros[macro] > high(ranges[macro]) ? 'higher' : 'lower' }
+    ? { ok: false, reason: 'range', macro, nearest: macros, suggest: macros[macro] > high(ranges[macro]) ? 'higher' : 'lower' }
     : { ok: false, reason: 'filters' };
 }
 

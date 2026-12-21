@@ -102,11 +102,22 @@ Calories do follow from the three nutrients: carbs and protein give 4 kcal per g
 
 ### Sliders
 
-- Each slider moves in steps of 5 g: 0–5, 5–10, 10–15 and so on.
+- Each slider moves in steps of 5 g: 0–5, 5–10, 10–15 and so on. A range starts 5 g wide.
 - The scale ends at 150 g for carbs and 100 g for fat and protein. It grows if your ingredients need more.
-- Your wanted ingredients set a minimum for each slider. If they contain 23 g of protein, the protein slider cannot go below 20–25 g.
+- Your wanted ingredients set a minimum for each slider. If they contain 23 g of protein, the protein slider cannot start below 20 g.
 - Adding an ingredient raises a slider only if it is below the new minimum.
 - Removing an ingredient puts the slider back at your own last choice, or at the new minimum if that is higher.
+
+### Wider ranges
+
+Each nutrient can have its own width.
+
+- Hold a knob still, then pull left or right. It splits into two handles, one for each end. The part between them moves the whole range.
+- Double tap a wide range to make it 5 g again.
+- Without the gesture: tap the amount next to the nutrient, or hold the knob and let go, and pick 5, 10, 20 or 30 g, or Any.
+- Pulling the upper handle to the very end means there is no maximum. Any means every amount is fine. Calories then show as a minimum, such as 335+.
+- Every amount inside a wide range is equally good.
+- If no meal fits, a button widens the ranges just enough for the meal that came closest, and tries again.
 
 ### Per serving or whole recipe
 
@@ -117,7 +128,7 @@ The Sliders section has the switch and a servings counter. Take 400 g of chicken
 | Per serving | 45–50 g |
 | Whole recipe | 90–95 g |
 
-Flipping the switch converts your ranges, so the meal you are asking for stays about the same. For a whole recipe the slider scales grow with the number of servings.
+Flipping the switch converts your ranges, so the meal you are asking for stays about the same. A range of 5 g stays 5 g wide, and wider ones are converted at both ends. For a whole recipe the slider scales grow with the number of servings.
 
 ### Generic ingredients
 

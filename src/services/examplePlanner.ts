@@ -1,5 +1,5 @@
 import { fitAmounts } from '../domain/fit';
-import { distance, high, mealMacros, misses, targetMacros, totalMacros } from '../domain/nutrition';
+import { distance, high, mealMacros, misses, targets, totalMacros } from '../domain/nutrition';
 import type { Diet, Lang, Meal, MealIngredient, MealRequest, Step, Text } from '../domain/types';
 import { FOODS, GENERICS, findFood, food, type Food } from './exampleFoods';
 import { TEMPLATES, type Template } from './exampleRecipes';
@@ -38,14 +38,14 @@ function build(template: Template, own: Own[], request: MealRequest, avoid: (f: 
     .filter((f) => !ownIds.has(f.id) && !avoid(f));
   const extras = Object.entries(template.extras).map(([id, grams]) => ({ food: food(id), grams: grams * servings }))
     .filter((e) => !ownIds.has(e.food.id) && !avoid(e.food));
-  const target = targetMacros(ranges, basis, servings);
+  const target = targets(ranges, basis, servings);
 
   // Fewer vegetables make room when the carb range is very low.
   let best: Meal | null = null;
   for (const share of [1, 0.5, 0]) {
     const fixed = [...own, ...extras.map((e) => ({ ...e, grams: Math.round(e.grams * share) }))];
     const amounts = fitAmounts(
-      knobs.map((f) => ({ per100: f.per100, grams: 0, min: 0, max: f.max * servings })),
+      knobs.map((f) => ({ per100: f.per100, grams: f.max * servings * 0.4, min: 0, max: f.max * servings })),
       totalMacros(fixed.map((f) => ({ grams: f.grams, per100: f.food.per100 }))),
       target,
     );
@@ -155,7 +155,7 @@ export function planMeals(request: MealRequest): MealsResult {
   if (!nearest) return { ok: false, reason: 'filters' };
   const macros = mealMacros(nearest, basis);
   const macro = misses(macros, ranges)[0]!;
-  return { ok: false, reason: 'range', macro, suggest: macros[macro] > high(ranges[macro]) ? 'higher' : 'lower' };
+  return { ok: false, reason: 'range', macro, nearest: macros, suggest: macros[macro] > high(ranges[macro]) ? 'higher' : 'lower' };
 }
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));

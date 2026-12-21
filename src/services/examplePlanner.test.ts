@@ -28,8 +28,11 @@ describe('example planner', () => {
     expect(meals(request([], {}, { mealCount: 5 }))).toHaveLength(5);
   });
   it('fits whole-recipe ranges for more servings', () => {
-    meals(request([], { basis: 'recipe', servings: 2, ranges: { carbs: 19, fat: 7, protein: 15 } }));
+    meals(request([], { basis: 'recipe', servings: 2, ranges: { carbs: { from: 19, to: 20 }, fat: { from: 7, to: 8 }, protein: { from: 15, to: 16 } } }));
     meals(request([], { servings: 4 }));
+  });
+  it('fits wide ranges and ranges without a maximum', () => {
+    expect(meals(request([], { ranges: { carbs: { from: 4, to: 14 }, fat: { from: 0, to: null }, protein: { from: 6, to: null } } }))).toHaveLength(3);
   });
   it('uses every wanted ingredient in the exact amount', () => {
     for (const m of meals(request([add('ham', 150), add('cottage cheese', 100)]))) {
@@ -56,7 +59,7 @@ describe('example planner', () => {
   });
   it('explains why nothing fits', () => {
     expect(planMeals(request([add('ham', 100)], {}, { diet: 'vegan' }))).toMatchObject({ ok: false, reason: 'conflict' });
-    expect(planMeals(request([], { ranges: { carbs: 29, fat: 0, protein: 19 } }))).toMatchObject({ ok: false, reason: 'range', macro: 'fat', suggest: 'higher' });
+    expect(planMeals(request([], { ranges: { carbs: { from: 29, to: 30 }, fat: { from: 0, to: 1 }, protein: { from: 19, to: 20 } } }))).toMatchObject({ ok: false, reason: 'range', macro: 'fat', suggest: 'higher' });
     expect(planMeals(request([], {}, { equipment: [], diet: 'vegan' }))).toMatchObject({ ok: false, reason: 'filters' });
   });
   it('mentions every ingredient and leaves no placeholders in the steps', () => {

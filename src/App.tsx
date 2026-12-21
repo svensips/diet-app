@@ -9,9 +9,9 @@ import { SettingsTab } from './components/SettingsTab';
 import { Sliders } from './components/Sliders';
 import { Context, type AppContext, type Draft } from './context';
 import { DEFAULT_RANGES, defaultSettings } from './domain/defaults';
-import { convertBasis, effective, floors } from './domain/nutrition';
-import type { Basis, Ingredient, Meal, MealRequest, Ranges, Settings } from './domain/types';
-import { failureKey, inLang, translator, type Key } from './i18n';
+import { convertBasis, effective, floors, including, isNarrow, misses, perMacro } from './domain/nutrition';
+import type { Basis, Ingredient, Meal, MealRequest, Range, Ranges, Settings } from './domain/types';
+import { failureKey, inLang, rangeText, translator, type Key } from './i18n';
 import { claudePlanner } from './services/claudePlanner';
 import { examplePlanner } from './services/examplePlanner';
 import type { MealsResult } from './services/planner';
@@ -53,7 +53,13 @@ function Main({ onDelete }: { onDelete: () => void }) {
   // Settings kept by an earlier version can miss newer ones.
   const settings = useMemo(() => ({ ...defaultSettings(navigator.language), ...keptSettings }), [keptSettings]);
   const [ingredients, setIngredients] = useStored<Ingredient[]>('ingredients', []);
-  const [choice, setChoice] = useStored<Ranges>('ranges', DEFAULT_RANGES);
+  const [keptChoice, setChoice] = useStored<Ranges>('ranges', DEFAULT_RANGES);
+  // An earlier version kept a single number for a range that was always 5 g wide.
+  const choice = useMemo(() => perMacro((m) => {
+    const kept: Range | number = keptChoice[m];
+    return typeof kept === 'number' ? { from: kept, to: kept + 1 } : kept;
+  }), [keptChoice]);
+  const [widthTip, setWidthTip] = useStored('widthTip', true);
   const [portion, setPortion] = useStored<Portion>('portion', { servings: null, basis: null });
   const [open, setOpen] = useStored('open', { ingredients: true, sliders: true, meals: true });
   const [results, setResults] = useStored<Results | null>('results', null);
@@ -127,7 +133,8 @@ function Main({ onDelete }: { onDelete: () => void }) {
     return () => clearTimeout(id);
   }, [removed]);
 
-  async function create() {
+  async function create(request: MealRequest) {
+    const signature = signatureOf(request);
     const stop = new AbortController();
     let ready = 0;
     setMaking({ stop, ready, count: settings.mealCount });
@@ -183,6 +190,9 @@ function Main({ onDelete }: { onDelete: () => void }) {
     setProgress: (id, done) => setProgressAll((p) => ({ ...p, [id]: done })),
   };
 
+  // The ranges that would let the closest meal in, offered when none fitted.
+  const wider = failure?.reason === 'range' && !making ? including(ranges, failure.nearest) : null;
+  const widened = failure?.reason === 'range' ? misses(failure.nearest, ranges) : [];
   const waiting = making !== null && making.ready === 0;
   const shown = results && !waiting ? (open.meals ? results.meals : results.meals.slice(0, 1)) : [];
 
@@ -201,22 +211,32 @@ function Main({ onDelete }: { onDelete: () => void }) {
               onSave={(item) => setIngredients((list) => (list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item]))}
               onRemove={(id) => setIngredients((list) => list.filter((i) => i.id !== id))} />
             <Sliders ranges={ranges} floor={floor} basis={basis} servings={servings} open={open.sliders} onToggle={toggle('sliders')}
-              onRange={(macro, value) => setChoice((c) => ({ ...c, [macro]: value }))}
+              tip={widthTip}
+              onRange={(macro, range) => {
+                setChoice({ ...choice, [macro]: range });
+                if (!isNarrow(range)) setWidthTip(false);
+              }}
               onServings={(n) => setPortion((p) => ({ ...p, servings: n }))}
               onBasis={(next) => {
                 if (next === basis) return;
-                setChoice((c) => convertBasis(c, next, servings));
+                setChoice(convertBasis(choice, next, servings));
                 setPortion((p) => ({ ...p, basis: next }));
               }} />
             <div className="create">
               {making
                 ? <button type="button" className="button glass" onClick={() => making.stop.abort()}><span className="spinner" />{t('stop')}</button>
-                : <button type="button" className="button primary" onClick={() => void create()}>{t('create')}</button>}
+                : <button type="button" className="button primary" onClick={() => void create(request)}>{t('create')}</button>}
             </div>
             <div ref={mealsRef} className="meals-anchor" />
             <Section plain title={t('meals')} count={results?.meals.length} open={open.meals} onToggle={toggle('meals')}>
               <div aria-live="polite">
                 {failure && <p className="card error">{failureText(failure, t, lang)}</p>}
+                {wider && widened.length > 0 && (
+                  <button type="button" className="card row-button" onClick={() => {
+                    setChoice({ ...choice, ...Object.fromEntries(widened.map((m) => [m, wider[m]])) });
+                    void create({ ...request, ranges: wider });
+                  }}>{t('widen', { x: widened.map((m) => `${t(m)} ${rangeText(wider[m], t)}`).join(', ') })}</button>
+                )}
                 {!failure && !results && !making && <p className="card hint">{t('noMeals')}</p>}
                 {results && !making && results.signature !== signature && <p className="footnote">{t('stale')}</p>}
                 {making && <p className="sr">{t('writing')}</p>}

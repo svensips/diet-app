@@ -21,8 +21,12 @@ export interface Ingredient {
   thumb?: string;
 }
 
-/** Slider position: range n covers 5n to 5n + 5 grams. */
-export type Ranges = Record<Macro, number>;
+/** Between `from` and `to`, in steps of 5 g. A `to` of null means there is no maximum. */
+export interface Range {
+  from: number;
+  to: number | null;
+}
+export type Ranges = Record<Macro, Range>;
 /** What the slider ranges describe. */
 export type Basis = 'serving' | 'recipe';
 

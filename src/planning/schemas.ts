@@ -14,7 +14,8 @@ export const PhotoRequest = z.object({
   lang,
 });
 
-const range = z.int().min(0).max(2000);
+const range = z.object({ from: z.int().min(0).max(2000), to: z.int().min(1).max(2000).nullable() })
+  .refine((r) => r.to === null || r.to > r.from);
 export const MealsRequest = z.object({
   ingredients: z.array(z.object({
     id: text, name, kind: z.enum(['specific', 'generic']), wanted: z.boolean(),

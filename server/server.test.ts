@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
-import { defaultSettings } from '../src/domain/defaults';
+import { DEFAULT_RANGES, defaultSettings } from '../src/domain/defaults';
 import { mealMacros, misses } from '../src/domain/nutrition';
 import type { Ingredient } from '../src/domain/types';
 import type { Ask, Write } from '../src/planning/ask';
@@ -15,7 +15,7 @@ const CHICKEN = { carbs: 0, fat: 2.6, protein: 23 };
 const chicken: Ingredient = { id: 'a', name: { en: 'chicken breast', nl: 'kipfilet' }, kind: 'specific', wanted: true, grams: 150, per100: CHICKEN };
 
 const request = (patch = {}, settings = {}): z.infer<typeof MealsRequest> => ({
-  ingredients: [chicken], ranges: { carbs: 9, fat: 3, protein: 7 }, basis: 'serving', servings: 1,
+  ingredients: [chicken], ranges: DEFAULT_RANGES, basis: 'serving', servings: 1,
   settings: { ...defaultSettings('en'), mealCount: 1, ...settings }, ...patch,
 });
 /** What Claude writes: [number, name, grams, carbs, fat, protein, allergens]. */
@@ -76,8 +76,11 @@ describe('finishing a meal', () => {
   it('tells Claude the ranges for the whole recipe', () => {
     const text = JSON.parse(describeRequest(request({ servings: 2 })));
     expect(text.whole_recipe_ranges_in_grams).toEqual({ carbs: [90, 100], fat: [30, 40], protein: [70, 80] });
-    // 150 g chicken already has 34.5 g protein of the 75 g in the middle.
-    expect(text.still_to_fill_in_grams).toEqual({ carbs: 95, fat: 31, protein: 41 });
+    // 150 g chicken already has 34.5 g protein.
+    expect(text.still_to_fill_in_grams).toEqual({ carbs: [90, 100], fat: [26, 36], protein: [36, 46] });
+    const open = JSON.parse(describeRequest(request({ ranges: { ...DEFAULT_RANGES, fat: { from: 0, to: null } } })));
+    expect(open.whole_recipe_ranges_in_grams.fat).toEqual([0, null]);
+    expect(open.still_to_fill_in_grams.fat).toEqual([0, null]);
   });
 });
 
@@ -99,7 +102,7 @@ describe('creating meals', () => {
   });
   it('explains which nutrient missed after two tries', async () => {
     expect(await createMeals(writer([bad], [bad]).write, request(), none))
-      .toEqual({ ok: false, reason: 'range', macro: 'carbs', suggest: 'lower' });
+      .toMatchObject({ ok: false, reason: 'range', macro: 'carbs', suggest: 'lower', nearest: { carbs: expect.any(Number) } });
   });
   it('keeps good meals when the correction fails', async () => {
     const result = await createMeals(writer([written(), bad], new PlannerError('busy')).write, request({}, { mealCount: 2 }), none);
@@ -186,6 +189,11 @@ describe('access', () => {
     expect(await send('')).toEqual({ status: 503, ran: 0 });
     vi.stubEnv('ACCESS_CODE', 'short');
     expect(await send('short')).toEqual({ status: 503, ran: 0 });
+  });
+  it('refuses a range that ends before it starts', () => {
+    const ranges = { ...DEFAULT_RANGES, fat: { from: 4, to: 4 } };
+    expect(MealsRequest.safeParse(request({ ranges })).success).toBe(false);
+    expect(MealsRequest.safeParse(request()).success).toBe(true);
   });
   it('refuses input that does not match', async () => {
     expect(await send(CODE, { name: '' })).toEqual({ status: 400, ran: 0 });

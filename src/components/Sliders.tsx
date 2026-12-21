@@ -1,52 +1,73 @@
-import type { CSSProperties } from 'react';
+import { useState } from 'react';
 import { useApp } from '../context';
-import { high, kcalRange, low, perMacro, scaleTop } from '../domain/nutrition';
-import { MACROS, type Basis, type Macro, type Ranges } from '../domain/types';
+import { DEFAULT_RANGES } from '../domain/defaults';
+import { convertBasis, high, isAny, isNarrow, kcalRange, low, perMacro, scaleEnd, withWidth } from '../domain/nutrition';
+import { MACROS, type Basis, type Macro, type Range, type Ranges } from '../domain/types';
+import { rangeText } from '../i18n';
 import { Counter, Ring, Section, Segmented } from './parts';
+import { RangeSlider } from './RangeSlider';
+
+/** Widths to pick by tapping, in steps of 5 g. */
+const WIDTHS = [1, 2, 4, 6];
+const ANY = 'any';
 
 export function Sliders(props: {
   ranges: Ranges;
-  floor: Ranges;
+  floor: Record<Macro, number>;
   basis: Basis;
   servings: number;
   open: boolean;
+  /** Shows how to widen a range, until someone has done it. */
+  tip: boolean;
   onToggle: () => void;
-  onRange: (macro: Macro, value: number) => void;
+  onRange: (macro: Macro, range: Range) => void;
   onBasis: (basis: Basis) => void;
   onServings: (servings: number) => void;
 }) {
   const { t } = useApp();
   const { ranges, floor, basis, servings } = props;
+  const [choosing, setChoosing] = useState<Macro | null>(null);
   const [from, to] = kcalRange(ranges);
-  const text = (m: Macro) => `${low(ranges[m])}–${high(ranges[m])} g`;
-  const middle = perMacro((m) => (low(ranges[m]) + high(ranges[m])) / 2);
-  const energy = (
-    <div className="energy">
-      <Ring macros={middle} />
-      <p><strong>{from}–{to}</strong><span>{t('kcal')} {t(basis === 'serving' ? 'perServingShort' : 'perRecipeShort')}</span></p>
-    </div>
-  );
+  const usual = basis === 'recipe' ? convertBasis(DEFAULT_RANGES, 'recipe', servings) : DEFAULT_RANGES;
+  // Without a maximum there is no middle, so the ring shows a usual amount.
+  const middle = perMacro((m) => (ranges[m].to === null
+    ? Math.max(low(ranges[m]), low(usual[m])) : (low(ranges[m]) + high(ranges[m])) / 2));
+
+  const setWidth = (m: Macro, width: number | null) =>
+    props.onRange(m, withWidth(isAny(ranges[m]) ? usual[m] : ranges[m], width, floor[m]));
+  const widthOf = (range: Range) => (range.to === null ? (isAny(range) ? ANY : '') : String(range.to - range.from));
 
   return (
     <Section title={t('sliders')} open={props.open} onToggle={props.onToggle}>
-      {energy}
+      <div className="energy">
+        <Ring macros={middle} />
+        <p><strong>{to === Infinity ? `${from}+` : `${from}–${to}`}</strong><span>{t('kcal')} {t(basis === 'serving' ? 'perServingShort' : 'perRecipeShort')}</span></p>
+      </div>
       {!props.open ? (
         <dl className="values">
-          {MACROS.map((m) => <div key={m} className={m}><dt>{t(m)}</dt><dd>{text(m)}</dd></div>)}
+          {MACROS.map((m) => <div key={m} className={m}><dt>{t(m)}</dt><dd>{rangeText(ranges[m], t)}</dd></div>)}
         </dl>
       ) : (
         <>
-          {MACROS.map((m) => {
-            const top = Math.max(scaleTop(m, basis, servings, floor[m]), ranges[m]);
-            return (
-              <div className={`slider ${m}`} key={m}>
-                <label htmlFor={`slider-${m}`}><span>{t(m)}</span><strong>{text(m)}</strong></label>
-                <input id={`slider-${m}`} type="range" min="0" max={top} step="1" value={ranges[m]} aria-valuetext={text(m)}
-                  style={{ '--value': `${(ranges[m] / top) * 100}%`, '--floor': `${(floor[m] / top) * 100}%` } as CSSProperties}
-                  onChange={(e) => props.onRange(m, Number(e.target.value))} />
+          {MACROS.map((m) => (
+            <div className={`slider ${m}`} key={m}>
+              <div className="slider-head">
+                <span>{t(m)}</span>
+                <button type="button" aria-expanded={choosing === m} aria-controls={`width-${m}`} aria-label={`${t(m)}: ${rangeText(ranges[m], t)}. ${t('width')}`}
+                  onClick={() => setChoosing(choosing === m ? null : m)}><b>{rangeText(ranges[m], t)}</b></button>
               </div>
-            );
-          })}
+              <RangeSlider id={`slider-${m}`} label={t(m)} range={ranges[m]} floor={floor[m]} end={scaleEnd(m, basis, servings, floor[m], ranges[m])}
+                onChange={(range) => props.onRange(m, range)} onHold={() => setChoosing(m)} />
+              <div id={`width-${m}`} hidden={choosing !== m} className="widths">
+                {choosing === m && (
+                  <Segmented hideLabel label={`${t(m)}: ${t('width')}`} value={widthOf(ranges[m])}
+                    onChange={(value) => setWidth(m, value === ANY ? null : Number(value))}
+                    options={[...WIDTHS.map((w) => ({ value: String(w), label: `${w * 5} g` })), { value: ANY, label: t('anyAmount') }]} />
+                )}
+              </div>
+            </div>
+          ))}
+          {props.tip && MACROS.every((m) => isNarrow(ranges[m])) && <p className="footnote floor-note">{t('widthTip')}</p>}
           {MACROS.some((m) => floor[m] > 0) && <p className="footnote floor-note">{t('floorNote')}</p>}
           <Segmented hideLabel label={t('per')} value={basis} onChange={props.onBasis}
             options={[{ value: 'serving', label: t('perServing') }, { value: 'recipe', label: t('perRecipe') }]} />

@@ -1,4 +1,5 @@
-import type { Lang, Text } from './domain/types';
+import { high, isAny, low } from './domain/nutrition';
+import type { Lang, Range, Text } from './domain/types';
 import { PlannerError } from './services/planner';
 
 const en = {
@@ -22,12 +23,15 @@ const en = {
   useAmount: 'How much do you want to use?',
   per: 'Ranges are for', perServing: 'One serving', perRecipe: 'Whole recipe',
   servings: 'Servings', servingOne: 'serving', servingMany: 'servings', fewer: 'Fewer', more: 'More',
-  floorNote: 'Your ingredients set the lowest range.',
+  floorNote: 'The darker part comes from your ingredients.',
+  widthTip: 'Hold a knob and pull to make its range wider, or tap the amount.',
+  width: 'Range width', anyAmount: 'Any', orMore: '{x} g or more', lowest: 'lowest', highest: 'highest',
+  widen: 'Allow {x} and try again',
   create: 'Create meals', kcal: 'kcal',
   noMeals: 'Your meals appear here.',
   stale: 'You changed something. Create meals again to update these.',
-  higherFail: 'No meal fits. {x} came out above your range, so try a higher one.',
-  lowerFail: 'No meal fits. {x} came out below your range, so try a lower one.',
+  higherFail: 'No meal fits. {x} came out above your range, so try a higher or wider one.',
+  lowerFail: 'No meal fits. {x} came out below your range, so try a lower or wider one.',
   conflictFail: '{x} clashes with something you avoid. Remove it, or change what you avoid.',
   filterFail: 'No meal fits your settings. Check diet, equipment and cooking time.',
   lookingUp: 'Looking it up…',
@@ -92,12 +96,15 @@ const nl: Record<Key, string> = {
   useAmount: 'Hoeveel wil je gebruiken?',
   per: 'Waarden zijn voor', perServing: 'Eén portie', perRecipe: 'Hele recept',
   servings: 'Porties', servingOne: 'portie', servingMany: 'porties', fewer: 'Minder', more: 'Meer',
-  floorNote: 'Je ingrediënten bepalen de laagste waarde.',
+  floorNote: 'Het donkere deel komt uit je ingrediënten.',
+  widthTip: 'Houd een knop vast en trek om het bereik breder te maken, of tik op de hoeveelheid.',
+  width: 'Breedte van het bereik', anyAmount: 'Alles', orMore: '{x} g of meer', lowest: 'laagste', highest: 'hoogste',
+  widen: 'Sta {x} toe en probeer opnieuw',
   create: 'Maak maaltijden', kcal: 'kcal',
   noMeals: 'Hier komen je maaltijden.',
   stale: 'Je hebt iets veranderd. Maak opnieuw maaltijden om deze bij te werken.',
-  higherFail: 'Er past geen maaltijd. {x} kwam boven je waarde uit, dus kies een hogere.',
-  lowerFail: 'Er past geen maaltijd. {x} bleef onder je waarde, dus kies een lagere.',
+  higherFail: 'Er past geen maaltijd. {x} kwam boven je waarde uit, dus kies een hogere of bredere.',
+  lowerFail: 'Er past geen maaltijd. {x} bleef onder je waarde, dus kies een lagere of bredere.',
   conflictFail: '{x} botst met iets wat je vermijdt. Verwijder het, of pas aan wat je vermijdt.',
   filterFail: 'Er past geen maaltijd bij je instellingen. Controleer dieet, apparatuur en kooktijd.',
   lookingUp: 'Opzoeken…',
@@ -145,6 +152,12 @@ export type Translate = (key: Key, values?: Record<string, string | number>) => 
 
 export const translator = (lang: Lang): Translate => (key, values = {}) =>
   TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ''));
+
+/** A range as people read it, such as "45–60 g". */
+export function rangeText(range: Range, t: Translate): string {
+  if (isAny(range)) return t('anyAmount');
+  return range.to === null ? t('orMore', { x: low(range) }) : `${low(range)}–${high(range)} g`;
+}
 
 export const inLang = (text: Text, lang: Lang): string => (typeof text === 'string' ? text : text[lang]);
 

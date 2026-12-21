@@ -1,6 +1,10 @@
 import type { Ranges, Settings } from './types';
 
-export const DEFAULT_RANGES: Ranges = { carbs: 9, fat: 3, protein: 7 };
+export const DEFAULT_RANGES: Ranges = {
+  carbs: { from: 9, to: 10 },
+  fat: { from: 3, to: 4 },
+  protein: { from: 7, to: 8 },
+};
 
 export const defaultSettings = (language: string): Settings => ({
   lang: language.toLowerCase().startsWith('nl') ? 'nl' : 'en',
