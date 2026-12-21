@@ -1,0 +1,80 @@
+export type Lang = 'en' | 'nl';
+/** Text in one language (from Claude) or in both (example data). */
+export type Text = string | Record<Lang, string>;
+
+export const MACROS = ['carbs', 'fat', 'protein'] as const;
+export type Macro = (typeof MACROS)[number];
+export type Macros = Record<Macro, number>;
+
+export type Kind = 'specific' | 'generic';
+
+export interface Ingredient {
+  id: string;
+  name: Text;
+  kind: Kind;
+  wanted: boolean;
+  /** Total grams for the whole recipe. 0 for unwanted ingredients. */
+  grams: number;
+  /** For a generic ingredient, the low end of its group. */
+  per100: Macros;
+  /** Small data-URL picture when added by photo. */
+  thumb?: string;
+}
+
+/** Slider position: range n covers 5n to 5n + 5 grams. */
+export type Ranges = Record<Macro, number>;
+/** What the slider ranges describe. */
+export type Basis = 'serving' | 'recipe';
+
+export type Diet = 'everything' | 'pescatarian' | 'vegetarian' | 'vegan';
+export const ALLERGENS = [
+  'gluten', 'milk', 'egg', 'nuts', 'peanut', 'soy', 'fish', 'shellfish', 'sesame',
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+export const EQUIPMENT = ['hob', 'oven', 'microwave', 'airfryer', 'blender'] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+
+export interface Settings {
+  lang: Lang;
+  appearance: 'system' | 'light' | 'dark';
+  servings: number;
+  basis: Basis;
+  mealCount: number;
+  diet: Diet;
+  allergies: Allergen[];
+  neverUse: string[];
+  /** Minutes; 0 means no limit. */
+  maxMinutes: number;
+  equipment: Equipment[];
+  keepAwake: boolean;
+}
+
+export interface MealIngredient {
+  name: Text;
+  grams: number;
+  per100: Macros;
+  /** True when the user added it. */
+  own?: boolean;
+}
+
+export interface Step {
+  text: Text;
+  timerMinutes?: number;
+}
+
+export interface Meal {
+  id: string;
+  name: Text;
+  minutes: number;
+  servings: number;
+  ingredients: MealIngredient[];
+  steps: Step[];
+}
+
+export interface MealRequest {
+  ingredients: Ingredient[];
+  ranges: Ranges;
+  basis: Basis;
+  servings: number;
+  settings: Settings;
+}

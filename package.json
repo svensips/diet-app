@@ -1,0 +1,36 @@
+{
+  "name": "diet-app",
+  "version": "0.1.0",
+  "description": "Create meals that fit your carbs, fat and protein.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:preview": "vite build --mode preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/svensips/diet-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/svensips/diet-app/issues"
+  },
+  "homepage": "https://github.com/svensips/diet-app#readme",
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}
