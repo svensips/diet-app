@@ -27,6 +27,8 @@ export function PhotoSheet(props: {
   const { t, lang } = useApp();
   const { result } = props;
   const food = useFood(props.planner, { name: inLang(result.name, lang), info: result, kind: result.kind });
+  /** False after another name was typed: the values from the photo belong to the old one. */
+  const fromPhoto = food.info === result;
   const [weight, setWeight] = useState(String(result.packageGrams));
   /** Null once the weight was typed. */
   const [count, setCount] = useState(result.pieces?.count ?? null);
@@ -49,22 +51,20 @@ export function PhotoSheet(props: {
 
   return (
     <Sheet title={t('addIngredient')} onClose={props.onClose}
-      action={{ form: 'photo-form', label: t('add'), busy: food.busy, disabled: amount < 1 || (food.known && !possible) }}>
+      action={{ form: 'photo-form', label: t('add'), busy: food.busy, disabled: amount < 1 || (fromPhoto && !possible) }}>
       <form id="photo-form" onSubmit={async (e) => {
         e.preventDefault();
         if (amount < 1) return;
-        const { known } = food;
         const info = await food.resolve();
         if (!info) return;
         props.onSave({
-          id: newId(), name: info.name, per100: known && changed ? per100 : info.per100, kind: info.kind, wanted: true, grams: amount, thumb: props.thumb,
+          id: newId(), name: info.name, per100: fromPhoto && changed ? per100 : info.per100, kind: info.kind, wanted: true, grams: amount, thumb: props.thumb,
         });
       }}>
         <div className="photos">
           {props.images.map((image, n) => <img key={n} className="photo" src={image} alt={n ? '' : food.name} />)}
         </div>
-        {props.planner.isExample && <p className="footnote">{t('examplePhoto')}</p>}
-        {!props.planner.isExample && props.images.length < MAX_PHOTOS && (
+        {props.images.length < MAX_PHOTOS && (
           <label className={`button photo-more${labelMissing ? ' tinted' : ''}`}>
             <Icon name="camera" />{t(labelMissing ? 'labelPhoto' : 'morePhoto')}
             <input id="photo-more" className="sr" type="file" accept="image/*" onChange={(e) => {
@@ -74,12 +74,10 @@ export function PhotoSheet(props: {
             }} />
           </label>
         )}
-        {result.byModel && (
-          <>
-            <button type="button" className="button photo-more" onClick={props.onAskClaude}>{t('askClaude')}</button>
-            <p className="footnote">{t('byModel')}</p>
-          </>
+        {result.canAskClaude && (
+          <button type="button" className="button photo-more" onClick={props.onAskClaude}>{t('askClaude')}</button>
         )}
+        {result.byModel && <p className="footnote">{t(result.canAskClaude ? 'byModelOrClaude' : 'byModel')}</p>}
         {props.error && <p className="error" role="alert">{t(props.error)}</p>}
         <div className="card list"><FoodField planner={props.planner} value={food.name} onChange={food.change} /></div>
         {food.error && <p className="error" role="alert">{t(food.error)}</p>}
@@ -108,7 +106,7 @@ export function PhotoSheet(props: {
           )}
         </div>
         {!typed && <p className="footnote">{source}</p>}
-        {food.known && (
+        {fromPhoto && (
           <>
             <div className="card per100">
               <p>{t('per100')} <strong>{Math.round(kcal(per100))} {t('kcal')}</strong></p>

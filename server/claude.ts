@@ -1,13 +1,12 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
-import { objectReader, type Ask, type Write } from '../src/planning/ask.js';
+import type { Ask } from '../src/planning/ask.js';
 import { PlannerError } from '../src/services/planner.js';
 
 const MODEL = 'claude-opus-5-6';
 
 export interface Claude {
   ask: Ask;
-  write: Write;
 }
 
 const COMMON = {
@@ -65,16 +64,5 @@ export const claudeWith = (client: Anthropic): Claude => ({
     checkStop(message.stop_reason);
     if (!message.parsed_output) throw new PlannerError('failed');
     return message.parsed_output;
-  }),
-  write: ({ system, content, maxTokens, signal, onObject, onPart }) => guard(async () => {
-    const stream = client.beta.messages.stream({
-      ...COMMON, max_tokens: maxTokens, system, messages: [{ role: 'user', content }], output_config: { effort: 'low' },
-    }, signal ? { signal } : {});
-    stream.on('text', objectReader(onObject, onPart));
-    try {
-      checkStop((await stream.finalMessage()).stop_reason);
-    } catch (error) {
-      if (!signal?.aborted) throw error;
-    }
   }),
 });

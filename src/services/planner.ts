@@ -1,9 +1,13 @@
-import type { Kind, Macro, Macros, Meal, MealRequest, Settings, Step, Text } from '../domain/types.js';
+import type { HealthGroup } from '../domain/health.js';
+import type { Kind, Macros, Meal, MealRequest, Text } from '../domain/types.js';
 
 export interface FoodInfo {
   name: Text;
   kind: Kind;
   per100: Macros;
+  /** Its id in the app's own list. */
+  food?: string;
+  health?: HealthGroup;
 }
 
 export interface PhotoResult extends FoodInfo {
@@ -22,11 +26,12 @@ export interface PhotoResult extends FoodInfo {
   packaged: boolean;
   /** Read by the app's own model, so the weight is a usual one and Claude can still look. */
   byModel?: boolean;
+  /** Claude is connected and can take a second look. */
+  canAskClaude?: boolean;
 }
 
 export type MealsResult =
   | { ok: true; meals: Meal[] }
-  | { ok: false; reason: 'range'; macro: Macro; suggest: 'higher' | 'lower'; /** Per slider unit, of the meal that came closest. */ nearest: Macros }
   | { ok: false; reason: 'conflict'; name: Text }
   | { ok: false; reason: 'filters' };
 
@@ -42,18 +47,19 @@ export class PlannerError extends Error {
   }
 }
 
-/**
- * Everything the screens need from Claude. The example planner implements it
- * without a network. The others ask Claude, on the viewer's own account or through our server.
- */
-export interface Planner {
-  isExample: boolean;
-  suggestions(): Text[];
+/** What Claude can still do when there is a connection: name what the app's own list does not hold, and read photos. */
+export interface Helper {
   lookup(name: string): Promise<FoodInfo | null>;
   /** All photos show the same ingredient, for example its front and its label. */
   readPhoto(images: string[], /** Skip the app's own model. */ askClaude?: boolean): Promise<PhotoResult>;
-  /** Reports each meal as soon as it is ready. Its steps may still be empty. `onNames` gets the names of meals still being written. */
-  createMeals(request: MealRequest, onMeal: (meal: Meal) => void, signal: AbortSignal, onNames?: (names: string[]) => void): Promise<MealsResult>;
-  /** Writes the steps of a meal that has none. `onSteps` gets all steps so far. */
-  writeSteps(meal: Meal, settings: Settings, onSteps: (steps: Step[]) => void): Promise<Step[]>;
+}
+
+/** Everything the screens need for ingredients and meals. The recipes are the app's own. */
+export interface Planner extends Helper {
+  suggestions(): Text[];
+  /** A food from the app's own list, while someone types. */
+  known(name: string): FoodInfo | null;
+  createMeals(request: MealRequest): Promise<MealsResult>;
+  /** The changed meal with steps that fit it. */
+  withSteps(old: Meal, next: Meal): Meal;
 }

@@ -1,9 +1,9 @@
-import { perMacro } from '../domain/nutrition.js';
-import type { Macros, Text } from '../domain/types.js';
+import type { FoodInfo } from '../services/planner';
+import { food } from '../recipes/foods';
+import { infoOf } from '../recipes/planner';
 
 export interface PhotoFood {
-  name: Exclude<Text, string>;
-  per100: Macros;
+  info: FoodInfo;
   /** A usual edible weight: of one piece when `piece` is true, otherwise of a normal amount. */
   grams: number;
   piece: boolean;
@@ -13,72 +13,71 @@ export interface PhotoFood {
  * The loose foods the app reads without Claude, by the name of their class in the photo model.
  * The model also knows food that is mostly sold in a package, such as cheese, bread and meat. That is left out here on
  * purpose: its weight and nutrition are on the label, which only Claude can read.
- * id | English | Dutch | carbs fat protein per 100 g | usual grams, "x" when that is one piece
- * Carbs are without fibre and weights are of the edible part.
+ * id | usual grams of the edible part, "x" when that is one piece | the same food in the recipes
+ * id | usual grams | English | Dutch | carbs without fibre, fat, protein per 100 g, for food the recipes do not have
  */
 const TABLE = `
-apple|apple|appel|11.5 0.2 0.3|x150
-banana|banana|banaan|20 0.3 1.1|x120
-orange|orange|sinaasappel|9.4 0.1 0.9|x140
-lemon|lemon|citroen|6.5 0.3 1.1|x60
-lime|lime|limoen|7.7 0.2 0.7|x45
-grapefruit|grapefruit|grapefruit|9 0.1 0.8|x230
-grape|grapes|druiven|17 0.2 0.7|150
-strawberry|strawberries|aardbeien|5.7 0.3 0.7|250
-blueberry|blueberries|blauwe bessen|12 0.3 0.7|125
-raspberry|raspberries|frambozen|5.4 0.7 1.2|125
-blackberry|blackberries|bramen|4.3 0.5 1.4|125
-cherry|cherries|kersen|14 0.2 1.1|150
-plum|plum|pruim|10 0.3 0.7|x65
-apricot|apricot|abrikoos|9 0.4 1.4|x40
-peach|peach|perzik|8 0.3 0.9|x140
-pear|pear|peer|12 0.1 0.4|x160
-pineapple|pineapple|ananas|11.7 0.1 0.5|x900
-mango|mango|mango|13.4 0.4 0.8|x250
-melon|melon|meloen|7.3 0.2 0.8|x700
-watermelon|watermelon|watermeloen|7.2 0.2 0.6|300
-kiwi|kiwi|kiwi|11.7 0.5 1.1|x75
-pomegranate|pomegranate|granaatappel|14.7 1.2 1.7|x170
-papaya|papaya|papaja|9 0.3 0.5|x400
-fig|fig|vijg|16 0.3 0.8|x50
-coconut|coconut|kokosnoot|6 33 3.3|x400
-avocado|avocado|avocado|1.8 15 2|x150
-tomato|tomato|tomaat|2.7 0.2 0.9|x100
-cucumber|cucumber|komkommer|2 0.1 0.7|x350
-zucchini|courgette|courgette|2.1 0.3 1.2|x250
-eggplant|aubergine|aubergine|2.9 0.2 1|x300
-bell_pepper|bell pepper|paprika|3.5 0.2 0.9|x150
-chili|chilli pepper|chilipeper|7.3 0.4 1.9|x15
-carrot|carrot|wortel|6.8 0.2 0.9|x80
-potato|potato|aardappel|15.3 0.1 2|x120
-sweet_potato|sweet potato|zoete aardappel|17 0.1 1.6|x200
-onion|onion|ui|7.6 0.1 1.1|x100
-garlic|garlic|knoflook|31 0.5 6.4|x40
-spring_onion|spring onion|bosui|4.7 0.2 1.8|x15
-broccoli|broccoli|broccoli|4 0.4 2.8|x400
-cauliflower|cauliflower|bloemkool|3 0.3 1.9|x600
-cabbage|cabbage|kool|3.3 0.1 1.3|x800
-brussels_sprouts|Brussels sprouts|spruitjes|5.2 0.3 3.4|300
-spinach|spinach|spinazie|1.4 0.4 2.9|200
-lettuce|lettuce|sla|1.6 0.2 1.4|x200
-asparagus|asparagus|asperges|1.8 0.1 2.2|250
-green_beans|green beans|sperziebonen|4.3 0.2 1.8|250
-peas|peas|doperwten|8.7 0.4 5.4|150
-corn|corn on the cob|maïskolf|16.7 1.4 3.3|x120
-beetroot|beetroot|rode biet|6.8 0.2 1.6|x120
-radish|radishes|radijs|1.8 0.1 0.7|100
-pumpkin|pumpkin|pompoen|6 0.1 1|x1000
-artichoke|artichoke|artisjok|5.1 0.2 3.3|x120
-mushroom|mushrooms|champignons|2.3 0.3 3.1|250
-egg|egg|ei|0.7 9.5 12.6|x50
+apple|x150|apple
+banana|x120|banana
+orange|x140|orange
+lemon|x60|lemon|citroen|6.5 0.3 1.1
+lime|x45|lime|limoen|7.7 0.2 0.7
+grapefruit|x230|grapefruit|grapefruit|9 0.1 0.8
+grape|150|grapes|druiven|17 0.2 0.7
+strawberry|250|strawberries
+blueberry|125|blueberries
+raspberry|125|raspberries
+blackberry|125|blackberries|bramen|4.3 0.5 1.4
+cherry|150|cherries|kersen|14 0.2 1.1
+plum|x65|plum|pruim|10 0.3 0.7
+apricot|x40|apricot|abrikoos|9 0.4 1.4
+peach|x140|peach|perzik|8 0.3 0.9
+pear|x160|pear
+pineapple|x900|pineapple
+mango|x250|mango
+melon|x700|melon|meloen|7.3 0.2 0.8
+watermelon|300|watermelon|watermeloen|7.2 0.2 0.6
+kiwi|x75|kiwi|kiwi|11.7 0.5 1.1
+pomegranate|x170|pomegranate|granaatappel|14.7 1.2 1.7
+papaya|x400|papaya|papaja|9 0.3 0.5
+fig|x50|fig|vijg|16 0.3 0.8
+coconut|x400|coconut|kokosnoot|6 33 3.3
+avocado|x150|avocado
+tomato|x100|tomato
+cucumber|x350|cucumber
+zucchini|x250|courgette
+eggplant|x300|aubergine
+bell_pepper|x150|bell pepper|paprika|3.5 0.2 0.9
+chili|x15|chilli pepper|chilipeper|7.3 0.4 1.9
+carrot|x80|carrot
+potato|x120|potatoes
+sweet_potato|x200|sweetpotato
+onion|x100|onion
+garlic|x40|garlic|knoflook|31 0.5 6.4
+spring_onion|x15|springonion
+broccoli|x400|broccoli
+cauliflower|x600|cauliflower
+cabbage|x800|cabbage|kool|3.3 0.1 1.3
+brussels_sprouts|300|sprouts
+spinach|200|spinach
+lettuce|x200|lettuce|sla|1.6 0.2 1.4
+asparagus|250|asparagus|asperges|1.8 0.1 2.2
+green_beans|250|greenbeans
+peas|150|peas
+corn|x120|corn on the cob|maïskolf|16.7 1.4 3.3
+beetroot|x120|beetroot|rode biet|6.8 0.2 1.6
+radish|100|radish
+pumpkin|x1000|pumpkin|pompoen|6 0.1 1
+artichoke|x120|artichoke|artisjok|5.1 0.2 3.3
+mushroom|250|mushrooms
+egg|x50|egg
 `;
 
 export const PHOTO_FOODS: Record<string, PhotoFood> = Object.fromEntries(TABLE.trim().split('\n').map((line) => {
-  const [id, en, nl, values, weight] = line.split('|') as [string, string, string, string, string];
-  const [carbs, fat, protein] = values.split(' ').map(Number) as [number, number, number];
-  const macros = { carbs, fat, protein };
+  const [id, weight, name, nl, values] = line.split('|') as [string, string, string, string?, string?];
+  const [carbs, fat, protein] = (values ?? '').split(' ').map(Number) as [number, number, number];
   return [id, {
-    name: { en, nl }, per100: perMacro((m) => macros[m]),
+    info: nl ? { name: { en: name, nl }, kind: 'specific', per100: { carbs, fat, protein } } : infoOf(food(name)),
     grams: Number(weight.replace('x', '')), piece: weight.startsWith('x'),
   } satisfies PhotoFood];
 }));

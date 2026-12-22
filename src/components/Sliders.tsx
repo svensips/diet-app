@@ -3,7 +3,7 @@ import { useApp } from '../context';
 import { DEFAULT_RANGES } from '../domain/defaults';
 import { convertBasis, high, isAny, isNarrow, kcalRange, low, mainSources, perMacro, scaleEnd, withWidth } from '../domain/nutrition';
 import { MACROS, type Basis, type Ingredient, type Macro, type Range, type Ranges } from '../domain/types';
-import type { Complexity, Spice } from '../domain/levels';
+import type { Complexity, Health, Spice } from '../domain/levels';
 import { inLang, rangeText } from '../i18n';
 import { Counter, Levels, Ring, Score, Section, Segmented } from './parts';
 import { RangeSlider } from './RangeSlider';
@@ -20,6 +20,7 @@ export function Sliders(props: {
   servings: number;
   complexity: Complexity;
   spice: Spice;
+  health: Health;
   open: boolean;
   /** Shows how to widen a range, until someone has done it. */
   tip: boolean;
@@ -29,6 +30,7 @@ export function Sliders(props: {
   onServings: (servings: number) => void;
   onComplexity: (value: Complexity) => void;
   onSpice: (value: Spice) => void;
+  onHealth: (value: Health) => void;
 }) {
   const { t, lang } = useApp();
   const { ranges, floor, basis, servings } = props;
@@ -54,7 +56,7 @@ export function Sliders(props: {
           <dl className="values">
             {MACROS.map((m) => <div key={m} className={m}><dt>{t(m)}</dt><dd>{rangeText(ranges[m], t)}</dd></div>)}
           </dl>
-          <p className="scores"><Score kind="complexity" value={props.complexity} max={3} /><Score kind="spice" value={props.spice} max={3} /></p>
+          <p className="scores"><Score kind="complexity" value={props.complexity} max={3} /><Score kind="spice" value={props.spice} max={3} /><Score kind="health" value={props.health} max={3} /></p>
         </>
       ) : (
         <>
@@ -82,7 +84,7 @@ export function Sliders(props: {
           <Segmented hideLabel label={t('per')} value={basis} onChange={props.onBasis}
             options={[{ value: 'serving', label: t('perServing') }, { value: 'recipe', label: t('perRecipe') }]} />
           <Counter label={t('servings')} value={servings} min={1} max={8} onChange={props.onServings} />
-          <Levels complexity={props.complexity} spice={props.spice} onComplexity={props.onComplexity} onSpice={props.onSpice} />
+          <Levels complexity={props.complexity} spice={props.spice} health={props.health} onComplexity={props.onComplexity} onSpice={props.onSpice} onHealth={props.onHealth} />
         </>
       )}
     </Section>

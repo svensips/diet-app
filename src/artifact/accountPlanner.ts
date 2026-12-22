@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import type { Lang } from '../domain/types';
-import { objectReader, type Ask, type Write } from '../planning/ask';
+import type { Ask } from '../planning/ask';
 import { lookup, readPhoto } from '../planning/ingredients';
-import { createMeals, writeSteps } from '../planning/meals';
-import { stepsRequest } from '../planning/stepsRequest';
-import { PlannerError, type ErrorCode, type Planner } from '../services/planner';
+import { PlannerError, type ErrorCode, type Helper } from '../services/planner';
 import { use, type Sample } from './runtime';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -57,34 +55,10 @@ export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async
   return parsed.data;
 };
 
-const FASTEST = { model: 'claude-haiku-5-5', modelTier: 'quick' } as const;
-
-/** Lets Claude write on the account of whoever has the page open. */
-export const writeWithAccount = (load: () => Promise<Sample | null>, onModel?: (model: string | null) => void): Write => async ({ system, content, fastest, signal, onObject, onPart }) => {
-  const sample = await load();
-  if (!sample) throw new PlannerError('not_allowed');
-  const read = objectReader(onObject, onPart);
-  try {
-    const { modelApplied } = await sample(`${system}\n\n${content}`, {
-      // Little thinking up front, so the first words come sooner. A new request must give something new.
-      effort: 'low', cache: false, onText: ({ delta }) => read(delta),
-      ...(signal ? { signal } : {}), ...(fastest ? FASTEST : NORMAL),
-    });
-    onModel?.(modelApplied ?? null);
-  } catch (error) {
-    if (signal?.aborted) return;
-    throw new PlannerError(codeOf(error));
-  }
-};
-
-/** `onModel` hears which model answered, or null when it was not the one asked for. */
-export function accountPlanner(lang: Lang, onModel?: (model: string | null) => void): Planner {
-  const load = () => use('sample');
-  const ask = askWithAccount(load);
-  const write = writeWithAccount(load, onModel);
+/** Claude on the account of whoever has the page open. */
+export function accountHelper(lang: Lang): Helper {
+  const ask = askWithAccount(() => use('sample'));
   return {
-    isExample: false,
-    suggestions: () => [],
     async lookup(name) {
       try {
         return await lookup(ask, { name, lang });
@@ -94,7 +68,5 @@ export function accountPlanner(lang: Lang, onModel?: (model: string | null) => v
       }
     },
     readPhoto: (images) => readPhoto(ask, { images, lang }),
-    createMeals: (request, onMeal, signal, onNames) => createMeals(write, request, onMeal, signal, onNames),
-    writeSteps: (meal, settings, onSteps) => writeSteps(write, stepsRequest(meal, settings), onSteps),
   };
 }

@@ -18,7 +18,7 @@ export const defaultSettings = (language: string): Settings => ({
   maxMinutes: 0,
   equipment: ['hob', 'oven', 'microwave'],
   keepAwake: true,
-  speed: 'normal',
   complexity: 2,
   spice: 1,
+  health: 2,
 });

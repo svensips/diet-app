@@ -231,10 +231,16 @@ select { color: var(--soft); padding-right: 22px; cursor: pointer; background: u
 .score.spice { color: var(--chili); }
 .score span { display: flex; }
 .score .icon { width: 18px; height: 18px; }
+.score.health { color: var(--green); }
 .score .off { color: var(--faint); }
 .scores { display: flex; gap: 14px; }
 .energy ~ .scores { padding: 0 18px 16px; }
-.meal .scores { margin-top: 5px; }
+.meal .scores { margin-top: 5px; gap: 10px; }
+.meal .scores .icon { width: 16px; height: 16px; }
+.match { display: inline-block; margin-top: 7px; padding: 2px 9px; border-radius: 10px; background: var(--green-bg); color: var(--green); font-size: 13px; font-weight: 600; }
+.match.fair { background: var(--fill); color: var(--ink); }
+.match.far { background: var(--fill); color: var(--soft); }
+.recipe .match { margin-top: 0; }
 .segmented label span:has(> .score) { gap: 1px; padding-block: 6px; font-size: 13px; }
 .segmented label .score, .segmented label .score span { display: flex; min-height: 0; padding: 0; background: none !important; box-shadow: none; }
 .section .segmented:last-child { margin-bottom: 0; padding-bottom: 18px; }
@@ -300,8 +306,6 @@ select { color: var(--soft); padding-right: 22px; cursor: pointer; background: u
 .meal-wait span { flex: 1; display: grid; gap: 10px; }
 .meal-wait strong { color: var(--ink); font-size: 17px; font-weight: 600; line-height: 1.25; }
 .meal-wait span { color: var(--soft); font-size: 15px; }
-.waiting-line { display: flex; align-items: center; gap: 8px; }
-.waiting-line time { margin-left: auto; font-variant-numeric: tabular-nums; }
 .meal-wait b { height: 16px; border-radius: 8px; background: var(--fill); }
 .meal-wait b + b { width: 55%; }
 @keyframes wait { to { opacity: 0.5; } }

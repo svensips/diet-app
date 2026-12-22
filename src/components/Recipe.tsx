@@ -7,7 +7,7 @@ import { inLang, rangeText } from '../i18n';
 import type { Planner } from '../services/planner';
 import { Cooking } from './Cooking';
 import { FoodField, useFood } from './IngredientSheet';
-import { Icon, Ring, Score, Sheet } from './parts';
+import { Icon, Match, Ring, Scores, Sheet } from './parts';
 
 /** One meal on a page of its own: nutrition, ingredients that can be changed, and the steps. */
 export function Recipe(props: {
@@ -18,7 +18,7 @@ export function Recipe(props: {
   onBack: () => void;
   onChange: (meal: Meal) => void;
 }) {
-  const { t, lang, isSaved, toggleSaved, needSteps } = useApp();
+  const { t, lang, isSaved, toggleSaved } = useApp();
   const { meal } = props;
   const [draft, setDraft] = useState<MealDraft | null>(null);
   const [adding, setAdding] = useState(false);
@@ -32,8 +32,6 @@ export function Recipe(props: {
   const left = draft?.ingredients.filter((i) => i.grams > 0).length ?? 1;
 
   useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
-  // Most meals are never opened, so their steps are written only here.
-  useEffect(() => { if (!draft) needSteps(meal); }, [meal, draft]);
 
   const setGrams = (n: number, grams: number) =>
     setDraft((d) => d && { ...d, ingredients: d.ingredients.map((i, k) => (k === n ? { ...i, grams } : i)) });
@@ -55,7 +53,8 @@ export function Recipe(props: {
         <h1 ref={title} tabIndex={-1}>{inLang(meal.name, lang)}</h1>
         <p className="meal-facts">
           <Icon name="clock" />{meal.minutes} {t('min')} · {meal.servings} {t(meal.servings === 1 ? 'servingOne' : 'servingMany')}
-          {meal.complexity && <span className="scores"><Score kind="complexity" value={meal.complexity} max={3} /><Score kind="spice" value={meal.spice ?? 0} max={3} /></span>}
+          <Scores meal={now} />
+          <Match meal={now} />
         </p>
 
         <section className={`card nutrition${draft ? ' stay' : ''}`} aria-label={t('sliders')}>
@@ -109,7 +108,7 @@ export function Recipe(props: {
               <>
                 <h3>{t('seasonings')}</h3>
                 <ul className="card list editing">
-                  {draft.seasonings.map((name, n) => (
+                  {draft.seasonings.map((s) => inLang(s, lang)).map((name, n) => (
                     <li key={`${n}-${name}`}>
                       <button type="button" className="take-out" aria-label={`${t('remove')}: ${name}`}
                         onClick={() => setDraft({ ...draft, seasonings: draft.seasonings.filter((_, k) => k !== n) })}><Icon name="minus" /></button>
@@ -135,7 +134,7 @@ export function Recipe(props: {
             {!!meal.seasonings?.length && (
               <>
                 <h3>{t('seasonings')}</h3>
-                <ul className="card seasonings">{meal.seasonings.map((name, n) => <li key={n}>{name}</li>)}</ul>
+                <ul className="card seasonings">{meal.seasonings.map((name, n) => <li key={n}>{inLang(name, lang)}</li>)}</ul>
               </>
             )}
             <Cooking meal={meal} />
@@ -160,7 +159,7 @@ function AddSheet(props: { planner: Planner; onAdd: (item: MealIngredient) => vo
       <form id="add-form" onSubmit={async (e) => {
         e.preventDefault();
         const info = await food.resolve();
-        if (info) props.onAdd({ name: info.name, per100: info.per100, grams: Math.round(Number(grams)), own: true });
+        if (info) props.onAdd({ name: info.name, per100: info.per100, grams: Math.round(Number(grams)), own: true, ...(info.food ? { food: info.food } : {}), ...(info.health ? { health: info.health } : {}) });
       }}>
         <div className="card list">
           <FoodField planner={props.planner} value={food.name} onChange={food.change} />

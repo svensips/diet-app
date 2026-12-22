@@ -1,29 +1,29 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { accountPlanner } from './artifact/accountPlanner';
+import { accountHelper } from './artifact/accountPlanner';
 import { AccountStore } from './artifact/accountStore';
 import { use } from './artifact/runtime';
 import { Ingredients } from './components/Ingredients';
 import { MealCard } from './components/MealCard';
 import { Icon, Section } from './components/parts';
 import { Recipe } from './components/Recipe';
-import { SettingsTab, type LastRun } from './components/SettingsTab';
+import { SettingsTab } from './components/SettingsTab';
 import { Sliders } from './components/Sliders';
-import { Waiting } from './components/Waiting';
-import { Context, type AppContext, type Draft } from './context';
+import { Context, type AppContext } from './context';
 import { DEFAULT_RANGES, defaultSettings } from './domain/defaults';
-import { convertBasis, effective, floors, including, isNarrow, misses, perMacro } from './domain/nutrition';
-import type { Complexity, Spice } from './domain/levels';
+import { convertBasis, effective, floors, including, isNarrow, mealMacros, misses, perMacro } from './domain/nutrition';
+import type { Complexity, Health, Spice } from './domain/levels';
 import type { Basis, Ingredient, Meal, MealRequest, Range, Ranges, Settings } from './domain/types';
 import { failureKey, inLang, rangeText, translator, type Key } from './i18n';
-import { modelFirst } from './photo/modelFirst';
 import { recogniser } from './photo/recogniser';
-import { claudePlanner } from './services/claudePlanner';
-import { examplePlanner } from './services/examplePlanner';
+import { countRecipes } from './recipes/catalogue';
+import { recipePlanner } from './recipes/recipePlanner';
+import { serverHelper } from './services/claudePlanner';
 import type { MealsResult } from './services/planner';
 import { clearStored, useStored } from './storage';
 
 /** The page built with `--mode preview` runs inside Claude, on the viewer's own account. */
 const IN_CLAUDE = import.meta.env.MODE === 'preview' && 'claude' in window;
+const RECIPES = countRecipes();
 const TABS = ['recipes', 'saved', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 
@@ -36,6 +36,7 @@ interface Results {
 interface Portion {
   complexity?: Complexity | null;
   spice?: Spice | null;
+  health?: Health | null;
   servings: number | null;
   basis: Basis | null;
 }
@@ -45,7 +46,7 @@ const signatureOf = ({ settings, ...rest }: MealRequest) => {
   const { mealCount, diet, allergies, neverUse, maxMinutes, equipment } = settings;
   return JSON.stringify([
     rest.ingredients.map((i) => [inLang(i.name, 'en'), i.kind, i.wanted, i.grams]),
-    rest.ranges, rest.basis, rest.servings, rest.complexity, rest.spice, mealCount, diet, allergies, neverUse, maxMinutes, equipment,
+    rest.ranges, rest.basis, rest.servings, rest.complexity, rest.spice, rest.health, mealCount, diet, allergies, neverUse, maxMinutes, equipment,
   ]);
 };
 
@@ -68,22 +69,18 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const [widthTip, setWidthTip] = useStored('widthTip', true);
   const [portion, setPortion] = useStored<Portion>('portion', { servings: null, basis: null });
   const [open, setOpen] = useStored('open', { ingredients: true, sliders: true, meals: true });
-  const [results, setResults] = useStored<Results | null>('results', null);
+  const [keptResults, setResults] = useStored<Results | null>('results', null);
+  // An earlier version kept meals that Claude had not written steps for yet.
+  const results = useMemo(() => keptResults && { ...keptResults, meals: keptResults.meals.filter((m) => m.steps.length) }, [keptResults]);
   const [saved, setSaved] = useStored<Meal[]>('saved', []);
   const [progress, setProgressAll] = useStored<Record<string, number>>('progress', {});
-  /** How long the last meals took in seconds, and which model wrote them. Undefined until a request ran to its end. */
-  const [lastRun, setLastRun] = useStored<LastRun | null>('lastRun', null);
-  const [model, setModel] = useStored<string | null | undefined>('model', undefined);
   const [code, setCode] = useStored('code', '');
   const [tab, setTab] = useState<Tab>('recipes');
   /** The recipe that is open on its own page. */
   const [page, setPage] = useState<Meal | null>(null);
   const listScroll = useRef(0);
-  /** Set while meals are being made. */
-  const [making, setMaking] = useState<{ stop: AbortController; ready: number; count: number; names: string[]; since: number } | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  /** The version of each meal whose steps are being written. */
-  const writing = useRef(new Map<string, Meal>());
+  /** True while meals are being made. */
+  const [making, setMaking] = useState(false);
   const savedNow = useRef(saved);
   savedNow.current = saved;
   const mealsRef = useRef<HTMLDivElement>(null);
@@ -93,8 +90,8 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const { lang } = settings;
   const [hasClaude, setHasClaude] = useState(IN_CLAUDE);
   const planner = useMemo(() => {
-    if (IN_CLAUDE) return hasClaude ? modelFirst(accountPlanner(lang, setModel), recogniser) : examplePlanner;
-    return code ? modelFirst(claudePlanner(code, lang), recogniser) : examplePlanner;
+    if (IN_CLAUDE) return recipePlanner(hasClaude ? accountHelper(lang) : null, recogniser);
+    return recipePlanner(code ? serverHelper(code, lang) : null, recogniser);
   }, [code, hasClaude, lang]);
 
   const store = useRef<AccountStore | null>(null);
@@ -106,9 +103,10 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const basis = portion.basis ?? settings.basis;
   const complexity = portion.complexity ?? settings.complexity;
   const spice = portion.spice ?? settings.spice;
+  const health = portion.health ?? settings.health;
   const floor = floors(ingredients, basis, servings);
   const ranges = effective(choice, floor);
-  const request: MealRequest = { ingredients, ranges, basis, servings, complexity, spice, settings };
+  const request: MealRequest = { ingredients, ranges, basis, servings, complexity, spice, health, settings };
   const signature = signatureOf(request);
   const toggle = (key: keyof typeof open) => () => setOpen((o) => ({ ...o, [key]: !o[key] }));
 
@@ -140,10 +138,9 @@ function Main({ onDelete }: { onDelete: () => void }) {
   useEffect(() => { window.scrollTo(0, 0); setRemoved(null); }, [tab]);
   const pageId = page?.id;
   useLayoutEffect(() => { window.scrollTo(0, pageId ? 0 : listScroll.current); }, [pageId]);
-  const isMaking = making !== null;
   useEffect(() => {
-    if (isMaking) mealsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, [isMaking]);
+    if (making) mealsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [making]);
   useEffect(() => {
     if (!removed) return;
     const id = setTimeout(() => setRemoved(null), 6000);
@@ -151,34 +148,17 @@ function Main({ onDelete }: { onDelete: () => void }) {
   }, [removed]);
 
   async function create(request: MealRequest) {
-    const signature = signatureOf(request);
-    const stop = new AbortController();
-    let ready = 0;
-    const since = Date.now();
-    const seconds = () => Math.round((Date.now() - since) / 1000);
-    let firstAfter = 0;
-    setMaking({ stop, ready, count: settings.mealCount, names: [], since });
+    setMaking(true);
     setFailure(null);
     try {
-      const goal = { ranges: request.ranges, basis: request.basis };
-      const result = await planner.createMeals(request, (made) => {
-        const meal = { ...made, goal };
-        // Earlier meals make place when the first new one is there.
-        const first = ready++ === 0;
-        if (first) firstAfter = seconds();
-        setResults((old) => ({ signature, meals: first || !old ? [meal] : [...old.meals, meal] }));
-        setMaking((m) => m && { ...m, ready });
-      }, stop.signal, (names) => setMaking((m) => m && { ...m, names }));
-      if (ready && !stop.signal.aborted) setLastRun({ first: firstAfter, total: seconds() });
-      if (!result.ok) {
-        setResults(null);
-        setFailure(result);
-      }
+      const result = await planner.createMeals(request);
+      setResults(result.ok ? { signature: signatureOf(request), meals: result.meals } : null);
+      if (!result.ok) setFailure(result);
     } catch (error) {
       // Earlier meals stay: they are still good to cook.
       setFailure({ reason: 'error', text: failureKey(error) });
     }
-    setMaking(null);
+    setMaking(false);
   }
 
   /** Changes a meal everywhere it is shown, and in the account when it is saved. */
@@ -192,36 +172,17 @@ function Main({ onDelete }: { onDelete: () => void }) {
   }
 
   function changeMeal(old: Meal, next: Meal) {
-    // An example has no one to write new steps.
-    const meal = planner.isExample && !next.steps.length ? { ...next, steps: old.steps } : next;
+    const meal = planner.withSteps(old, next);
     const done = progress[old.id] ?? 0;
     const setDone = (n: number) => setProgressAll((p) => ({ ...p, [old.id]: n }));
-    if (!meal.steps.length) setDone(0);
+    // With other ingredients the steps are not the same ones any more.
+    if (meal.steps.length !== old.steps.length) setDone(0);
     patchMeal(old.id, () => meal);
     setRemoved({ text: 'mealChanged', undo: () => { patchMeal(old.id, () => old); setDone(done); } });
   }
 
-  async function needSteps(meal: Meal) {
-    // Steps for an earlier version of the recipe are of no use to a changed one.
-    const recipe = (m: Meal) => JSON.stringify([m.ingredients, m.seasonings]);
-    const busy = writing.current.get(meal.id);
-    if (meal.steps.length || (busy && recipe(busy) === recipe(meal))) return;
-    writing.current.set(meal.id, meal);
-    const current = () => writing.current.get(meal.id) === meal;
-    const show = (draft: Draft) => current() && setDrafts((d) => ({ ...d, [meal.id]: draft }));
-    show({ steps: [] });
-    try {
-      const steps = await planner.writeSteps(meal, settings, (draft) => show({ steps: draft }));
-      patchMeal(meal.id, (m) => (recipe(m) === recipe(meal) ? { ...m, steps } : m));
-    } catch (error) {
-      show({ steps: [], error: failureKey(error) });
-    }
-    if (current()) writing.current.delete(meal.id);
-  }
-
   const app: AppContext = {
-    t, lang, settings, progress, drafts,
-    needSteps: (meal) => void needSteps(meal),
+    t, lang, settings, progress,
     isSaved: (id) => saved.some((m) => m.id === id),
     toggleSaved: (meal) => {
       const index = saved.findIndex((m) => m.id === meal.id);
@@ -235,8 +196,6 @@ function Main({ onDelete }: { onDelete: () => void }) {
           void store.current?.saveMeal(meal, Date.now());
         },
       });
-      // A saved meal is complete, so it can be cooked later without Claude.
-      if (index < 0) void needSteps(meal);
     },
     openMeal: (meal) => {
       listScroll.current = window.scrollY;
@@ -246,21 +205,16 @@ function Main({ onDelete }: { onDelete: () => void }) {
     setProgress: (id, done) => setProgressAll((p) => ({ ...p, [id]: done })),
   };
 
-  // The ranges that would let the closest meal in, offered when none fitted.
-  const wider = failure?.reason === 'range' && !making ? including(ranges, failure.nearest) : null;
-  const widened = failure?.reason === 'range' ? misses(failure.nearest, ranges) : [];
-  const waiting = making !== null && making.ready === 0;
-  const shown = results && !waiting ? (open.meals ? results.meals : results.meals.slice(0, 1)) : [];
+  // Without an exact match, the ranges that would let the closest meal in.
+  const nearest = results?.meals[0]?.goal && !making && results.signature === signature ? mealMacros(results.meals[0], basis) : null;
+  const widened = nearest ? misses(nearest, ranges) : [];
+  const wider = nearest && widened.length ? including(ranges, nearest) : null;
+  const shown = results && !making ? (open.meals ? results.meals : results.meals.slice(0, 1)) : [];
 
   return (
     <Context.Provider value={app}>
       {!page && <NavTitle key={tab} text={t(tab)} />}
-      {!page && (
-        <header className="top">
-          <h1>{t(tab)}</h1>
-          {planner.isExample && <p>{t('example')}</p>}
-        </header>
-      )}
+      {!page && <header className="top"><h1>{t(tab)}</h1></header>}
       <main>
         {notKept && <p className="notice" role="alert">{t('notKept')}</p>}
         {page && <Recipe key={page.id} meal={page} planner={planner} back={t(tab)} onBack={() => { setRemoved(null); setPage(null); }} onChange={(next) => changeMeal(page, next)} />}
@@ -269,7 +223,7 @@ function Main({ onDelete }: { onDelete: () => void }) {
             <Ingredients planner={planner} items={ingredients} open={open.ingredients} onToggle={toggle('ingredients')}
               onSave={(item) => setIngredients((list) => (list.some((i) => i.id === item.id) ? list.map((i) => (i.id === item.id ? item : i)) : [...list, item]))}
               onRemove={(id) => setIngredients((list) => list.filter((i) => i.id !== id))} />
-            <Sliders complexity={complexity} spice={spice} ranges={ranges} floor={floor} ingredients={ingredients} basis={basis} servings={servings} open={open.sliders} onToggle={toggle('sliders')}
+            <Sliders complexity={complexity} spice={spice} health={health} ranges={ranges} floor={floor} ingredients={ingredients} basis={basis} servings={servings} open={open.sliders} onToggle={toggle('sliders')}
               tip={widthTip}
               onRange={(macro, range) => {
                 setChoice({ ...choice, [macro]: range });
@@ -277,6 +231,7 @@ function Main({ onDelete }: { onDelete: () => void }) {
               }}
               onComplexity={(value) => setPortion((p) => ({ ...p, complexity: value }))}
               onSpice={(value) => setPortion((p) => ({ ...p, spice: value }))}
+              onHealth={(value) => setPortion((p) => ({ ...p, health: value }))}
               onServings={(n) => setPortion((p) => ({ ...p, servings: n }))}
               onBasis={(next) => {
                 if (next === basis) return;
@@ -284,30 +239,28 @@ function Main({ onDelete }: { onDelete: () => void }) {
                 setPortion((p) => ({ ...p, basis: next }));
               }} />
             <div className="create">
-              {making
-                ? <button type="button" className="button glass" onClick={() => making.stop.abort()}><span className="spinner" />{t('stop')}</button>
-                : <button type="button" className="button primary" onClick={() => void create(request)}>{t('create')}</button>}
+              <button type="button" className="button primary" disabled={making} aria-busy={making} onClick={() => void create(request)}>
+                {making && <span className="spinner" />}{t('create')}
+              </button>
             </div>
             <div ref={mealsRef} className="meals-anchor" />
             <Section plain title={t('meals')} count={results?.meals.length} open={open.meals} onToggle={toggle('meals')}>
               <div aria-live="polite">
                 {failure && <p className="card error">{failureText(failure, t, lang)}</p>}
-                {wider && widened.length > 0 && (
+                {wider && <p className="footnote">{t('nearest')}</p>}
+                {wider && (
                   <button type="button" className="card row-button" onClick={() => {
                     setChoice({ ...choice, ...Object.fromEntries(widened.map((m) => [m, wider[m]])) });
                     void create({ ...request, ranges: wider });
                   }}>{t('widen', { x: widened.map((m) => `${t(m)} ${rangeText(wider[m], t)}`).join(', ') })}</button>
                 )}
-                {!failure && !results && !making && <p className="card hint">{t('noMeals')}</p>}
+                {!failure && !results && !making && <p className="card hint">{t('noMeals', { x: RECIPES.toLocaleString(lang) })}</p>}
                 {results && !making && results.signature !== signature && <p className="footnote">{t('stale')}</p>}
                 {making && <p className="sr">{t('writing')}</p>}
               </div>
-              {making && <Waiting key={making.since} since={making.since} thinking={!making.ready && !making.names.length} />}
               {shown.map((meal) => <MealCard key={meal.id} meal={meal} />)}
-              {making && Array.from({ length: Math.max(0, (open.meals ? making.count : 1) - making.ready) }, (_, n) => (
-                <div key={n} className="card meal-wait"><i />{making.names[n]
-                  ? <span><strong>{making.names[n]}</strong>{t('beingWritten')}</span>
-                  : <span aria-hidden="true"><b /><b /></span>}</div>
+              {making && Array.from({ length: open.meals ? settings.mealCount : 1 }, (_, n) => (
+                <div key={n} className="card meal-wait"><i /><span aria-hidden="true"><b /><b /></span></div>
               ))}
             </Section>
           </>
@@ -315,13 +268,14 @@ function Main({ onDelete }: { onDelete: () => void }) {
         {!page && tab === 'saved' && (saved.length
           ? saved.map((meal) => <MealCard key={meal.id} meal={meal} />)
           : <div className="empty"><Icon name="saved" /><p>{t('noSaved')}</p></div>)}
-        {!page && tab === 'settings' && <SettingsTab code={code} onCode={setCode} inClaude={IN_CLAUDE} lastRun={lastRun} model={model} keptOnline={keptOnline}
+        {!page && tab === 'settings' && <SettingsTab code={code} onCode={setCode} inClaude={IN_CLAUDE} keptOnline={keptOnline}
           onChange={(patch) => {
             const next = { ...settings, ...patch };
             setSettings(next);
             // A new starting value applies right away, instead of an earlier choice next to the sliders.
             if (patch.complexity !== undefined) setPortion((p) => ({ ...p, complexity: null }));
             if (patch.spice !== undefined) setPortion((p) => ({ ...p, spice: null }));
+            if (patch.health !== undefined) setPortion((p) => ({ ...p, health: null }));
             setNotKept(false);
             void store.current?.saveSettings(next);
           }}
@@ -360,7 +314,6 @@ function NavTitle({ text }: { text: string }) {
 
 function failureText(failure: Failure, t: AppContext['t'], lang: Settings['lang']): string {
   switch (failure.reason) {
-    case 'range': return t(failure.suggest === 'higher' ? 'higherFail' : 'lowerFail', { x: t(failure.macro) });
     case 'conflict': return t('conflictFail', { x: inLang(failure.name, lang) });
     case 'error': return t(failure.text);
     case 'filters': return t('filterFail');

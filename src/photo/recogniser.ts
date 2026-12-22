@@ -31,9 +31,9 @@ export function best(scores: ArrayLike<number>, labels: string[]): Guess {
 export function toResult({ guess, sure }: { guess: Guess; sure: number }): PhotoResult | null {
   const food = PHOTO_FOODS[guess.label];
   if (!food || guess.chance < sure) return null;
-  const { name, per100, grams, piece } = food;
+  const { info, grams, piece } = food;
   return {
-    name, kind: 'specific', per100, packageGrams: grams, weightFrom: piece ? 'count' : 'estimate',
+    ...info, packageGrams: grams, weightFrom: piece ? 'count' : 'estimate',
     ...(piece ? { pieces: { count: 1, grams } } : {}),
     nutritionFrom: 'typical', packaged: false, byModel: true,
   };
