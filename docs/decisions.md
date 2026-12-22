@@ -2,6 +2,32 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-22: Recipes are in the app, not written by Claude
+
+The app must work without a Claude connection. Recipe websites own their texts and photos, and most forbid copying in bulk, so the dishes are written for this app. That also gives something a copied recipe lacks: limits per ingredient, in two languages, with steps that follow the amounts.
+
+A base dish with places to fill in gives dozens of versions. That is honest variety only up to a point, so a list never shows the same dish twice and the documentation names both numbers. `src/recipes/dishes.ts` explains the notation. A test writes the steps for every version and checks that each ingredient is named once with its amount.
+
+This replaced the example recipes and all prompts for writing meals and steps. They are in the Git history before this date.
+
+## 2026-12-22: The nearest recipe is always shown, with a score
+
+An error that nothing fits helps nobody. The score is worked out again whenever it is shown, so it follows a changed recipe. Meals within 3 points of each other count as equally good, and then variety decides.
+
+## 2026-12-22: Healthiness is counted, not judged
+
+The owner described healthy as lean meat, slow carbs, plenty of vegetables and much protein. Four shares and a deduction for processed meat give the same answer every time and follow the amounts. Saturated fat stands in for "fatty meat", because counting all fat would mark salmon, nuts and olive oil as unhealthy. The level is a minimum, because nobody minds a meal that is healthier than asked.
+
+## 2026-12-22: Nutrition from SR28
+
+The USDA database is free of rights. The Dutch NEVO table may not be changed, and its terms do not say whether it may be in a public repository.
+
+## 2026-12-22: Photos are read by Claude, not by a model of our own
+
+A model of our own would need thousands of photos of weighed food, and a server to run it. A photo also holds no scale: how far away the camera was is unknown, so any model has to guess size. Better evidence helps more than another model. So Claude uses a scale display, a package weight, a count or an object of known size before it guesses, and the app says which one it was.
+
+Photos get Claude Sonnet with medium effort, because judging size takes more thought than looking up a name. The app does what it can check itself: it multiplies pieces, and compares the calories on a label with the other values to catch misread digits.
+
 ## 2026-12-21: New weights change the steps without Claude
 
 The app wrote every amount in the steps itself, as "36 g rice", so it can find and replace them. That is instant and costs no usage. Only a different set of ingredients needs new steps. If an amount cannot be found, Claude writes the steps again as well.

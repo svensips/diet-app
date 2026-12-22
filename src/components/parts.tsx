@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useApp } from '../context';
 import { kcal, perMacro } from '../domain/nutrition';
-import { COMPLEXITY, SPICE, type Complexity, type Spice } from '../domain/levels';
-import { MACROS, type Macros } from '../domain/types';
+import { COMPLEXITY, HEALTH, SPICE, type Complexity, type Health, type Spice } from '../domain/levels';
+import { healthOf } from '../domain/health';
+import { scoreOf } from '../domain/score';
+import { MACROS, type Macros, type Meal } from '../domain/types';
 import type { Key } from '../i18n';
 
 const PATHS = {
@@ -11,6 +13,7 @@ const PATHS = {
   settings: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   hat: 'M7 14.5a4.2 4.2 0 1 1 1-8 4.3 4.3 0 0 1 8 0 4.2 4.2 0 1 1 1 8V19.5H7ZM7 16.8h10',
   chili: 'M15.5 7.5c2.2 0 3.7 1.7 3.4 4.2C18.300 17 12 20.500 4 19.500c5-1.300 7.300-4 8-8.200.4-2.400 1.600-3.800 3.500-3.800ZM15.500 7.500c0-1.800.8-3 2.500-3.500',
+  broccoli: 'M9.8 13.200A3.300 3.300 0 0 1 4.300 9.600a3.200 3.200 0 0 1 2.500-4.900 3.800 3.800 0 0 1 6.200-1.200 3.600 3.600 0 0 1 5.200 2.500 3.200 3.200 0 0 1 .900 5.400 3.100 3.100 0 0 1-4.900 1.800v7.300h-4.400ZM9.800 13.200 7.500 11M14.200 13.200l2.300-2.200',
   clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 7.5V12l3 2',
   camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4ZM12 16.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5Z',
   lock: 'M7 11V8.500a5 5 0 0 1 10 0V11M5.500 11h13v9h-13Z',
@@ -84,23 +87,25 @@ export function Segmented<T extends string>(props: {
   );
 }
 
+const PICTURE = { complexity: 'hat', spice: 'chili', health: 'broccoli' } as const;
+
 /** A score as pictograms: filled up to the value, pale after it. */
-export function Score({ kind, value, max }: { kind: 'complexity' | 'spice'; value: number; max?: number }) {
+export function Score({ kind, value, max }: { kind: keyof typeof PICTURE; value: number; max?: number }) {
   const { t } = useApp();
   return (
-    <span className={`score ${kind}`} {...(max ? { role: 'img', 'aria-label': `${t(kind)}: ${t(`${kind}${value}` as Key)}` } : { 'aria-hidden': true })}>
+    <span className={`score ${kind}`} {...(max ? { role: 'img', 'aria-label': kind === 'health' ? `${t(kind)}: ${value}/${max}` : `${t(kind)}: ${t(`${kind}${value}` as Key)}` } : { 'aria-hidden': true })}>
       {Array.from({ length: max ?? value }, (_, n) => (
-        <span key={n} className={n < value ? undefined : 'off'}><Icon name={kind === 'spice' ? 'chili' : 'hat'} filled={n < value} /></span>
+        <span key={n} className={n < value ? undefined : 'off'}><Icon name={PICTURE[kind]} filled={n < value} /></span>
       ))}
-      {!max && !value && <span className="off"><Icon name="chili" /></span>}
+      {!max && !value && <span className="off"><Icon name={PICTURE[kind]} /></span>}
     </span>
   );
 }
 
-/** The controls for complexity and spiciness, used for the starting values and for the next meals. */
+/** The controls for complexity, spiciness and health, used for the starting values and for the next meals. */
 export function Levels(props: {
-  complexity: Complexity; spice: Spice;
-  onComplexity: (value: Complexity) => void; onSpice: (value: Spice) => void;
+  complexity: Complexity; spice: Spice; health: Health;
+  onComplexity: (value: Complexity) => void; onSpice: (value: Spice) => void; onHealth: (value: Health) => void;
 }) {
   const { t } = useApp();
   return (
@@ -109,8 +114,29 @@ export function Levels(props: {
         options={COMPLEXITY.map((n) => ({ value: String(n), label: t(`complexity${n}`), icon: <Score kind="complexity" value={n} /> }))} />
       <Segmented label={t('spice')} value={String(props.spice)} onChange={(v) => props.onSpice(Number(v) as Spice)}
         options={SPICE.map((n) => ({ value: String(n), label: t(`spice${n}`), icon: <Score kind="spice" value={n} /> }))} />
+      <Segmented label={t('health')} value={String(props.health)} onChange={(v) => props.onHealth(Number(v) as Health)}
+        options={HEALTH.map((n) => ({ value: String(n), label: t(`health${n}`), icon: <Score kind="health" value={n} /> }))} />
     </>
   );
+}
+
+/** What a meal scores on everything that can be chosen, as far as it is known. */
+export function Scores({ meal }: { meal: Meal }) {
+  const health = healthOf(meal.ingredients, meal.servings);
+  return (
+    <span className="scores">
+      {meal.complexity && <Score kind="complexity" value={meal.complexity} max={3} />}
+      {meal.complexity && <Score kind="spice" value={meal.spice ?? 0} max={3} />}
+      {health !== null && <Score kind="health" value={health} max={3} />}
+    </span>
+  );
+}
+
+/** How close a meal is to what was asked. */
+export function Match({ meal }: { meal: Meal }) {
+  const { t } = useApp();
+  const score = scoreOf(meal);
+  return score === null ? null : <span className={`match${score >= 90 ? '' : score >= 70 ? ' fair' : ' far'}`}>{t('match', { x: score })}</span>;
 }
 
 export function Counter(props: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {

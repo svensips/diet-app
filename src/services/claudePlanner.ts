@@ -1,6 +1,5 @@
-import type { Lang, Step } from '../domain/types';
-import { stepsRequest } from '../planning/stepsRequest';
-import { PlannerError, type ErrorCode, type FoodInfo, type MealsResult, type PhotoResult, type Planner } from './planner';
+import type { Lang } from '../domain/types';
+import { PlannerError, type ErrorCode, type FoodInfo, type Helper, type PhotoResult } from './planner';
 
 async function post<T>(path: string, code: string, body: unknown): Promise<T> {
   let reply: Response;
@@ -20,10 +19,8 @@ async function post<T>(path: string, code: string, body: unknown): Promise<T> {
 
 export const checkCode = (code: string) => post<{ ok: true }>('check', code, {});
 
-/** Recipes and photo reading by Claude, through our own server. */
-export const claudePlanner = (code: string, lang: Lang): Planner => ({
-  isExample: false,
-  suggestions: () => [],
+/** Claude through our own server. */
+export const serverHelper = (code: string, lang: Lang): Helper => ({
   async lookup(name) {
     try {
       return await post<FoodInfo>('lookup', code, { name, lang });
@@ -32,15 +29,5 @@ export const claudePlanner = (code: string, lang: Lang): Planner => ({
       throw error;
     }
   },
-  readPhoto: (image) => post<PhotoResult>('photo', code, { image, lang }),
-  async createMeals(request, onMeal) {
-    const result = await post<MealsResult>('meals', code, {
-      ...request,
-      // Pictures stay on the phone.
-      ingredients: request.ingredients.map(({ thumb: _thumb, ...rest }) => rest),
-    });
-    if (result.ok) result.meals.forEach(onMeal);
-    return result;
-  },
-  writeSteps: (meal, settings) => post<Step[]>('steps', code, stepsRequest(meal, settings)),
+  readPhoto: (images) => post<PhotoResult>('photo', code, { images, lang }),
 });

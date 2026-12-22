@@ -10,7 +10,7 @@ import { PhotoSheet } from './PhotoSheet';
 
 export const chipClass = (i: Pick<Ingredient, 'kind' | 'wanted'>) => `chip ${i.wanted ? 'want' : 'avoid'}-${i.kind}`;
 
-type Photo = { state: 'reading'; image: string } | { state: 'ready'; image: string; thumb: string; result: PhotoResult } | { state: 'failed'; reason: Key };
+type Photo = { state: 'reading'; images: string[] } | { state: 'ready'; images: string[]; thumb: string; result: PhotoResult; error?: Key } | { state: 'failed'; reason: Key };
 
 export function Ingredients(props: {
   planner: Planner;
@@ -25,23 +25,30 @@ export function Ingredients(props: {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const latest = useRef(0);
 
-  async function readFile(file: File) {
+  /** With `before`, this is an extra photo of the same ingredient. */
+  async function readFile(file: File, before?: Extract<Photo, { state: 'ready' }>) {
     const run = ++latest.current;
-    let image: string;
+    let images: string[];
     let thumb: string;
+    const fail = (reason: Key) => {
+      // What was already read stays when an extra photo does not work.
+      if (run === latest.current) setPhoto(before ? { ...before, error: reason } : { state: 'failed', reason });
+    };
     try {
-      [image, thumb] = await Promise.all([shrink(file, 1280), shrink(file, 96)]);
+      const [image, small] = await Promise.all([shrink(file, 1280), shrink(file, 96)]);
+      images = [...(before?.images ?? []), image];
+      thumb = before?.thumb ?? small;
     } catch {
-      if (run === latest.current) setPhoto({ state: 'failed', reason: 'photoFailed' });
+      fail('photoFailed');
       return;
     }
     try {
       if (run !== latest.current) return;
-      setPhoto({ state: 'reading', image });
-      const result = await props.planner.readPhoto(image);
-      if (run === latest.current) setPhoto({ state: 'ready', image, thumb, result });
+      setPhoto({ state: 'reading', images });
+      const result = await props.planner.readPhoto(images);
+      if (run === latest.current) setPhoto({ state: 'ready', images, thumb, result });
     } catch (error) {
-      if (run === latest.current) setPhoto({ state: 'failed', reason: failureKey(error) });
+      fail(failureKey(error));
     }
   }
   const closePhoto = () => { latest.current++; setPhoto(null); };
@@ -81,12 +88,13 @@ export function Ingredients(props: {
           onClose={() => setEditing(null)} onRemove={(id) => { props.onRemove(id); setEditing(null); }} />
       )}
       {photo?.state === 'ready' && (
-        <PhotoSheet planner={props.planner} image={photo.image} thumb={photo.thumb} result={photo.result} onSave={save} onClose={closePhoto} />
+        <PhotoSheet planner={props.planner} images={photo.images} thumb={photo.thumb} result={photo.result} error={photo.error}
+          onMore={(file) => void readFile(file, photo)} onSave={save} onClose={closePhoto} />
       )}
       {(photo?.state === 'reading' || photo?.state === 'failed') && (
         <Sheet title={t('photo')} onClose={closePhoto}>
-          {photo.state === 'reading' && <img className="photo" src={photo.image} alt="" />}
-          <p role="status">{t(photo.state === 'reading' ? 'reading' : photo.reason)}</p>
+          {photo.state === 'reading' && <img className="photo" src={photo.images.at(-1)} alt="" />}
+          <p role="status" className={photo.state === 'reading' ? 'hint waiting' : undefined}>{photo.state === 'reading' && <span className="spinner" />}{t(photo.state === 'reading' ? 'reading' : photo.reason)}</p>
         </Sheet>
       )}
     </Section>

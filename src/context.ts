@@ -1,12 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { Lang, Meal, Settings, Step } from './domain/types';
-import type { Key, Translate } from './i18n';
-
-/** Steps that are being written, or the reason that failed. */
-export interface Draft {
-  steps: Step[];
-  error?: Key;
-}
+import type { Lang, Meal, Settings } from './domain/types';
+import type { Translate } from './i18n';
 
 export interface AppContext {
   t: Translate;
@@ -16,9 +10,6 @@ export interface AppContext {
   toggleSaved: (meal: Meal) => void;
   /** Shows the recipe on its own page. */
   openMeal: (meal: Meal) => void;
-  drafts: Record<string, Draft>;
-  /** Has the steps written if the meal has none yet. */
-  needSteps: (meal: Meal) => void;
   /** Finished steps per meal. */
   progress: Record<string, number>;
   setProgress: (id: string, done: number) => void;

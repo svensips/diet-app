@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings } from '../domain/defaults';
 import type { Meal } from '../domain/types';
 import { LookupReply } from '../planning/schemas';
-import { askWithAccount, writeWithAccount } from './accountPlanner';
+import { askWithAccount } from './accountPlanner';
 import { AccountStore, mealDoc, type Kept } from './accountStore';
-import type { Sample, SampleOptions } from './runtime';
+import type { Sample } from './runtime';
 
 const food = { is_food: true, name: 'zalm', kind: 'specific', per100: { carbs: 0, fat: 13, protein: 20 } };
 const options = { schema: LookupReply, system: 'RULES', content: 'zalm', maxTokens: 1 };
@@ -13,11 +13,13 @@ const sampleWith = (json: Sample['json'], images = true): Sample => Object.assig
 describe('asking through the viewer’s account', () => {
   it('sends the rules, the shape and the photo, and checks the answer', async () => {
     const json = vi.fn(async (_input: string, _options?: object) => food);
-    expect(await askWithAccount(async () => sampleWith(json))({ ...options, image: 'data:image/jpeg;base64,AAAA' })).toEqual(food);
+    expect(await askWithAccount(async () => sampleWith(json))({ ...options, images: ['data:image/jpeg;base64,AA==', 'data:image/jpeg;base64,AAAA'] })).toEqual(food);
     const [prompt, sent] = json.mock.calls[0]!;
     expect(prompt).toContain('RULES');
     expect(prompt).toContain('is_food');
-    expect((sent as { images: Blob[] }).images[0]!.size).toBe(3);
+    // Only one photo is allowed here, so the newest is sent.
+    expect((sent as { images: Blob[] }).images.map((i) => i.size)).toEqual([3]);
+    expect(sent).toMatchObject({ effort: 'medium', model: expect.stringContaining('sonnet') });
   });
   it.each([
     [{ code: 'not_granted' }, 'not_allowed'],
@@ -29,42 +31,7 @@ describe('asking through the viewer’s account', () => {
   });
   it('rejects an answer with the wrong shape, and photos where they are not possible', async () => {
     await expect(askWithAccount(async () => sampleWith(async () => ({ name: 1 })))(options)).rejects.toMatchObject({ code: 'failed' });
-    await expect(askWithAccount(async () => sampleWith(async () => food, false))({ ...options, image: 'data:,' })).rejects.toMatchObject({ code: 'no_photos' });
-  });
-});
-
-describe('writing through the viewer’s account', () => {
-  const base = { system: 'RULES', content: 'x', fastest: false, maxTokens: 1 };
-  const load = (run: (options: SampleOptions) => Promise<void>) => {
-    const sent: SampleOptions[] = [];
-    const sample = async (_: string, options: SampleOptions = {}) => { sent.push(options); await run(options); return { text: '', truncated: false }; };
-    return { sent, load: async () => Object.assign(sample, { json: async () => null, limits: async () => ({}) }) as Sample };
-  };
-  it('hands over each object while the answer is still coming', async () => {
-    const seen: unknown[] = [];
-    const claude = load(async ({ onText }) => {
-      onText!({ text: '', delta: '{"a":1}\n{"b"' });
-      expect(seen).toEqual([{ a: 1 }]);
-      onText!({ text: '', delta: ':2}' });
-    });
-    await writeWithAccount(claude.load)({ ...base, onObject: (o) => seen.push(o) });
-    expect(seen).toEqual([{ a: 1 }, { b: 2 }]);
-    expect(claude.sent[0]).toMatchObject({ effort: 'low', cache: false });
-    expect(claude.sent[0]!.model).toContain('sonnet');
-  });
-  it('reports whether the asked model answered', async () => {
-    const models: (string | null)[] = [];
-    const answer = (extra: object) => async () => Object.assign(async () => ({ text: '', truncated: false, ...extra }), { json: async () => null, limits: async () => ({}) }) as Sample;
-    await writeWithAccount(answer({ modelApplied: 'claude-sonnet-5-6' }), (m) => models.push(m))({ ...base, onObject: () => {} });
-    await writeWithAccount(answer({}), (m) => models.push(m))({ ...base, onObject: () => {} });
-    expect(models).toEqual(['claude-sonnet-5-6', null]);
-  });
-  it('is quiet when stopped, explains other failures, and can use the fastest model', async () => {
-    const stop = new AbortController();
-    await writeWithAccount(load(async () => { stop.abort(); throw { code: 'cancelled' }; }).load)({ ...base, signal: stop.signal, onObject: () => {} });
-    const limited = load(async () => { throw { code: 'rate_limited', reason: 'usage_limit' }; });
-    await expect(writeWithAccount(limited.load)({ ...base, fastest: true, onObject: () => {} })).rejects.toMatchObject({ code: 'usage_limit' });
-    expect(limited.sent[0]!.model).toContain('haiku');
+    await expect(askWithAccount(async () => sampleWith(async () => food, false))({ ...options, images: ['data:,'] })).rejects.toMatchObject({ code: 'no_photos' });
   });
 });
 

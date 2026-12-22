@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  convertBasis, distance, effective, floors, including, kcal, kcalRange, mealMacros, misses, rangeOf, scaleEnd, withWidth,
+  convertBasis, distance, effective, fitsLabel, floors, including, kcal, kcalRange, mealMacros, misses, rangeOf, scaleEnd, withWidth,
 } from './nutrition';
 import { fitAmounts } from './fit';
 import { targets, totalMacros } from './nutrition';
@@ -15,6 +15,10 @@ const zero = { carbs: 0, fat: 0, protein: 0 };
 const chicken = { carbs: 0, fat: 2.6, protein: 23 };
 
 describe('ranges and calories', () => {
+  it('accepts the calories on a label with some room for fibre, but not a misread digit', () => {
+    const oats = { carbs: 58, fat: 7, protein: 13 };
+    expect([370, 347, 37, 730].map((label) => fitsLabel(oats, label))).toEqual([true, true, false, false]);
+  });
   it('puts a boundary value in the range that starts there', () => {
     expect([0, 4.9, 5, 23, 25].map(rangeOf)).toEqual([0, 0, 1, 4, 5]);
   });

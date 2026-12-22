@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useApp } from '../context';
 import type { Ingredient, Kind } from '../domain/types';
 import { failureKey, inLang, type Key } from '../i18n';
@@ -9,8 +9,8 @@ import { Segmented, Sheet } from './parts';
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 /**
- * Keeps track of what the typed name stands for. The example planner answers while typing;
- * Claude is asked only once, when the form is sent.
+ * Keeps track of what the typed name stands for. The app's own list answers while typing;
+ * Claude is asked only for other names, and only once, when the form is sent.
  */
 export function useFood(planner: Planner, start: { name: string; info: FoodInfo | null; kind: Kind }) {
   const [name, setName] = useState(start.name);
@@ -19,12 +19,13 @@ export function useFood(planner: Planner, start: { name: string; info: FoodInfo 
   const [chosen, setChosen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Key | null>(null);
-  const notFound: Key = planner.isExample ? 'unknownFood' : 'notFood';
 
   return {
     name, kind, busy, error,
+    /** The values of the food with this name, once they are known. */
+    info,
     /** Specific or generic is known once the food is. */
-    showKind: planner.isExample || info !== null,
+    showKind: info !== null,
     change(value: string, found: FoodInfo | null) {
       setName(value);
       setInfo(found);
@@ -39,11 +40,11 @@ export function useFood(planner: Planner, start: { name: string; info: FoodInfo 
     /** The finished food, or null after showing why there is none. */
     async resolve(): Promise<FoodInfo | null> {
       if (info) return { ...info, kind };
-      if (!name.trim()) { setError(notFound); return null; }
+      if (!name.trim()) { setError('notFood'); return null; }
       setBusy(true);
       try {
-        const found = planner.isExample ? null : await planner.lookup(name);
-        if (!found) { setError(notFound); return null; }
+        const found = await planner.lookup(name);
+        if (!found) { setError('notFood'); return null; }
         return chosen ? { ...found, kind } : found;
       } catch (e) {
         setError(failureKey(e));
@@ -58,18 +59,11 @@ export function useFood(planner: Planner, start: { name: string; info: FoodInfo 
 /** Name field with suggestions. Reports the food it recognises. */
 export function FoodField(props: { planner: Planner; value: string; onChange: (value: string, info: FoodInfo | null) => void }) {
   const { t, lang } = useApp();
-  const latest = useRef('');
   return (
     <label className="row">
       <span>{t('name')}</span>
-      <input id="food-name" type="text" placeholder={t('neverUseHint')} list="food-names" autoComplete="off" value={props.value} onChange={async (e) => {
-        const value = e.target.value;
-        latest.current = value;
-        props.onChange(value, null);
-        if (!props.planner.isExample) return;
-        const info = await props.planner.lookup(value);
-        // A slow answer for an earlier name must not replace a newer one.
-        if (info && latest.current === value) props.onChange(value, info);
+      <input id="food-name" type="text" placeholder={t('neverUseHint')} list="food-names" autoComplete="off" value={props.value} onChange={(e) => {
+        props.onChange(e.target.value, props.planner.known(e.target.value));
       }} />
       <datalist id="food-names">
         {props.planner.suggestions().map((s) => <option key={inLang(s, 'en')} value={inLang(s, lang)} />)}

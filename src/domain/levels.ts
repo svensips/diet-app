@@ -6,6 +6,10 @@ export type Complexity = (typeof COMPLEXITY)[number];
 export const SPICE = [0, 1, 2, 3] as const;
 export type Spice = (typeof SPICE)[number];
 
+/** How healthy a meal is, from 0 to 3. As a wish it is the least that is good enough, so 0 means no preference. */
+export const HEALTH = [0, 1, 2, 3] as const;
+export type Health = (typeof HEALTH)[number];
+
 /**
  * What a meal really is, counted from everything that goes in, whatever was asked for.
  * The instructions to Claude ask for amounts well inside these limits.
