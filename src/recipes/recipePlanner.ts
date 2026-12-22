@@ -1,11 +1,9 @@
 import type { Meal } from '../domain/types';
-import { PlannerError, type FoodInfo, type Helper, type Planner } from '../services/planner';
-import { FOODS, GENERICS, findFood, type Food } from './foods';
-import { healthGroup, planMeals, stepsOf } from './planner';
-
-const infoOf = (f: Food): FoodInfo => ({
-  name: f.name, kind: f.kind, per100: f.per100, ...(f.kind === 'specific' ? { food: f.id, health: healthGroup(f) } : {}),
-});
+import type { Helper, Planner } from '../services/planner';
+import { FOODS, GENERICS, findFood } from './foods';
+import { infoOf, planMeals, stepsOf } from './planner';
+import { modelFirst } from '../photo/modelFirst';
+import type { Recognise } from '../photo/recogniser';
 
 /** How many shown dishes to remember, so that asking again gives other ones. */
 const MEMORY = 30;
@@ -22,8 +20,8 @@ export function withSteps(old: Meal, next: Meal): Meal {
   };
 }
 
-/** Meals from the app's own recipes. `helper` is Claude, when there is a connection. */
-export function recipePlanner(helper: Helper | null): Planner {
+/** Meals from the app's own recipes. `helper` is Claude, when there is a connection. `loadModel` gets the app's own photo model. */
+export function recipePlanner(helper: Helper | null, loadModel: () => Promise<Recognise>): Planner {
   let seen: string[] = [];
   return {
     suggestions: () => [...GENERICS, ...FOODS].map((f) => f.name),
@@ -37,10 +35,7 @@ export function recipePlanner(helper: Helper | null): Planner {
       // The typed name stays, with the values of the food it looks like.
       return like ? { ...infoOf(like), name: name.trim() } : null;
     },
-    async readPhoto(image) {
-      if (!helper) throw new PlannerError('no_photos');
-      return helper.readPhoto(image);
-    },
+    readPhoto: modelFirst(loadModel, helper),
     async createMeals(request) {
       // Lets the screen show that it is busy first.
       await new Promise((done) => setTimeout(done, 50));

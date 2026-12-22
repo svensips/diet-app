@@ -4,7 +4,7 @@ import { complexityOf, type Spice } from '../domain/levels';
 import { mealMacros, misses, targets, totalMacros } from '../domain/nutrition';
 import { PENALTY, scoreOf } from '../domain/score';
 import type { Diet, Lang, Macros, Meal, MealIngredient, MealRequest, Step } from '../domain/types';
-import type { MealsResult } from '../services/planner';
+import type { FoodInfo, MealsResult } from '../services/planner';
 import { EXTRAS, MAINS, combinations, dishById, type Dish, type Portion } from './catalogue';
 import { FOODS, findFood, food, nameMatcher, type Food, type FoodClass } from './foods';
 import { measure, seasoning } from './seasonings';
@@ -55,6 +55,10 @@ export function healthGroup(f: Food): HealthGroup {
   if (f.tags.includes('meat') || f.tags.includes('milk') || f.id === 'coconutmilk') return 'animalfat';
   return f.per100.carbs > 30 ? 'refined' : 'good';
 }
+
+export const infoOf = (f: Food): FoodInfo => ({
+  name: f.name, kind: f.kind, per100: f.per100, ...(f.kind === 'specific' ? { food: f.id, health: healthGroup(f) } : {}),
+});
 
 /** Stands for something the app's own list does not hold. It is served next to the dish. */
 const UNKNOWN: Food = { ...food('capers'), id: '', tags: [], cls: 'sauce' };

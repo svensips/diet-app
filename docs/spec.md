@@ -47,6 +47,8 @@ The app looks like a native iPhone app: system font and colours, large titles, g
 7. A second and third photo can be added, for example of the label. Claude then reads all of them together. When there is a package but no readable label, the app asks for one.
 8. The ingredient is added only when you confirm. A 1 kg ham can go in as 150 g.
 
+The app's own model looks at the first photo, on the phone. When it is sure it sees a loose fruit, vegetable or egg, the pop-up opens without using Claude: with usual nutrition, and the usual weight of one piece or of a normal amount. **Let Claude look** has Claude read the same photo again, for example to estimate the weight. Claude reads the photo straight away when the model is not sure, when the food normally comes in a package, when there is a second photo, or when the model has not finished downloading after 6 seconds. Without a connection to Claude the model still works, and other food is added by name.
+
 Claude takes the weight from the first of these that works:
 
 | Source | How |
@@ -225,6 +227,7 @@ One TypeScript project holds both the screens and a small server. The server exi
 | Database | Neon Postgres | Its [free plan](https://neon.com/guides/neon-vs-supabase-free-plan) wakes by itself after a quiet period. [Supabase’s free plan](https://supabase.com/docs/guides/platform/free-project-pausing.md) pauses after a week of low activity and needs a manual restart |
 | Login | An access code at first, then Neon’s built-in login | Stops strangers from using your Claude credit, and can open up to more users later |
 | AI | Claude Opus 5.6 through the Claude API | Reads photos and looks up unusual ingredients |
+| Photo model | A small image model of our own, run on the phone with ONNX Runtime | Names loose fruit and vegetables without using Claude |
 
 Saved meals live in the database, so they survive a lost phone and appear on other devices. The current ingredients, slider positions and cooking progress stay on the phone.
 

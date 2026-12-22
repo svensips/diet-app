@@ -11,7 +11,7 @@ npm install
 npm run dev            # start the app locally
 npm test               # nutrition rules and every recipe
 npm run build          # type check and production build
-npm run build:preview  # one self-contained HTML file in dist-preview/
+npm run build:preview  # one HTML file in dist-preview/, with the photo model beside it
 ```
 
 ## Two ways to use Claude
@@ -21,6 +21,8 @@ npm run build:preview  # one self-contained HTML file in dist-preview/
 | Paid by | The Claude plan of whoever opens the page | API credit, billed per use |
 | Built with | `npm run build:preview`, published as a Claude artifact | `npm run build`, hosted on Vercel |
 | Saved meals | With the page, private per person | On the device for now |
+
+For the first, publish `index.html` and the files in `photo-model/` together. Without them the app still works, and Claude reads every photo.
 
 The first is in use now. The second is ready for a real iPhone app or for people without Claude.
 
@@ -43,6 +45,8 @@ To put the app online, import the repository in Vercel and add the same two valu
 | `src/recipes` | The dishes, foods and seasonings, and the code that picks, scales and describes them |
 | `api` | The server's addresses, one file each |
 | `server` | Access check and requests to the Claude API |
+| `src/photo` | The app's own photo model: running it, the foods it may name, and when Claude takes over |
+| `public/photo-model` | The trained model |
 | `src/planning` | Instructions for Claude for photos and lookups, shared by both ways |
 | `src/artifact` | Claude and storage inside a Claude artifact |
 | `src/components` | The screens |

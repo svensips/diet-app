@@ -24,6 +24,10 @@ export interface PhotoResult extends FoodInfo {
   labelDoubtful?: boolean;
   /** Has packaging, so a photo of the label can help. */
   packaged: boolean;
+  /** Read by the app's own model, so the weight is a usual one and Claude can still look. */
+  byModel?: boolean;
+  /** Claude is connected and can take a second look. */
+  canAskClaude?: boolean;
 }
 
 export type MealsResult =
@@ -47,7 +51,7 @@ export class PlannerError extends Error {
 export interface Helper {
   lookup(name: string): Promise<FoodInfo | null>;
   /** All photos show the same ingredient, for example its front and its label. */
-  readPhoto(images: string[]): Promise<PhotoResult>;
+  readPhoto(images: string[], /** Skip the app's own model. */ askClaude?: boolean): Promise<PhotoResult>;
 }
 
 /** Everything the screens need for ingredients and meals. The recipes are the app's own. */

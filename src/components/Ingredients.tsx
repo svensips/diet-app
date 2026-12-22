@@ -25,6 +25,18 @@ export function Ingredients(props: {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const latest = useRef(0);
 
+  /** Claude takes a second look at a photo the app's own model has read. */
+  async function askClaude(before: Extract<Photo, { state: 'ready' }>) {
+    const run = ++latest.current;
+    setPhoto({ state: 'reading', images: before.images });
+    try {
+      const result = await props.planner.readPhoto(before.images, true);
+      if (run === latest.current) setPhoto({ ...before, result });
+    } catch (error) {
+      if (run === latest.current) setPhoto({ ...before, error: failureKey(error) });
+    }
+  }
+
   /** With `before`, this is an extra photo of the same ingredient. */
   async function readFile(file: File, before?: Extract<Photo, { state: 'ready' }>) {
     const run = ++latest.current;
@@ -89,7 +101,7 @@ export function Ingredients(props: {
       )}
       {photo?.state === 'ready' && (
         <PhotoSheet planner={props.planner} images={photo.images} thumb={photo.thumb} result={photo.result} error={photo.error}
-          onMore={(file) => void readFile(file, photo)} onSave={save} onClose={closePhoto} />
+          onMore={(file) => void readFile(file, photo)} onAskClaude={() => void askClaude(photo)} onSave={save} onClose={closePhoto} />
       )}
       {(photo?.state === 'reading' || photo?.state === 'failed') && (
         <Sheet title={t('photo')} onClose={closePhoto}>
