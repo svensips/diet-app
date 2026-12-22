@@ -76,22 +76,20 @@ function Timer({ minutes }: { minutes: number }) {
 }
 
 export function Cooking({ meal }: { meal: Meal }) {
-  const { t, lang, settings, progress, setProgress, drafts, needSteps } = useApp();
-  const ready = meal.steps.length > 0;
-  const draft = drafts[meal.id];
-  const steps = ready ? meal.steps : draft?.steps ?? [];
+  const { t, lang, settings, progress, setProgress } = useApp();
+  const { steps } = meal;
   const total = steps.length;
   const done = Math.min(progress[meal.id] ?? 0, total);
   const go = (n: number) => setProgress(meal.id, n);
-  useWakeLock(settings.keepAwake && ready && done < total);
+  useWakeLock(settings.keepAwake && done < total);
 
   return (
     <div className="cooking">
-      <h2>{t('steps')} {ready && <small>{done < total ? t('stepOf', { a: done + 1, b: total }) : t('finished')}</small>}</h2>
-      {ready && <div className="bar" aria-hidden="true"><span style={{ width: `${(done / total) * 100}%` }} /></div>}
+      <h2>{t('steps')} <small>{done < total ? t('stepOf', { a: done + 1, b: total }) : t('finished')}</small></h2>
+      <div className="bar" aria-hidden="true"><span style={{ width: `${(done / total) * 100}%` }} /></div>
       <ol>
         {steps.map((step, i) => {
-          const now = ready && i === done;
+          const now = i === done;
           return (
             <li key={i} className={i < done ? 'past' : now ? 'now' : undefined} aria-current={now ? 'step' : undefined}>
               <span className="tick">{i < done ? <Icon name="check" /> : i + 1}</span>
@@ -108,13 +106,6 @@ export function Cooking({ meal }: { meal: Meal }) {
           );
         })}
       </ol>
-      {!ready && !draft?.error && <p className="hint waiting" role="status"><span className="spinner" />{t('writingSteps')}</p>}
-      {!ready && draft?.error && (
-        <>
-          <p className="error" role="alert">{t(draft.error)}</p>
-          <button type="button" className="button" onClick={() => needSteps(meal)}>{t('retry')}</button>
-        </>
-      )}
       {done > 0 && (
         <div className="buttons">
           <button type="button" className="button quiet" onClick={() => go(done - 1)}>{t('back')}</button>

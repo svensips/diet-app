@@ -1,4 +1,5 @@
-import type { Complexity, Spice } from './levels.js';
+import type { HealthGroup } from './health.js';
+import type { Complexity, Health, Spice } from './levels.js';
 
 export type Lang = 'en' | 'nl';
 /** Text in one language (from Claude) or in both (example data). */
@@ -53,11 +54,10 @@ export interface Settings {
   maxMinutes: number;
   equipment: Equipment[];
   keepAwake: boolean;
-  /** "fastest" lets a smaller model write the recipes. */
-  speed: 'normal' | 'fastest';
   /** Starting values for new meals. */
   complexity: Complexity;
   spice: Spice;
+  health: Health;
 }
 
 export interface MealIngredient {
@@ -66,6 +66,10 @@ export interface MealIngredient {
   per100: Macros;
   /** True when the user added it. */
   own?: boolean;
+  /** Its id in the app's own food table, and its place in the dish. */
+  food?: string;
+  slot?: string;
+  health?: HealthGroup;
 }
 
 export interface Step {
@@ -80,14 +84,18 @@ export interface Meal {
   servings: number;
   ingredients: MealIngredient[];
   /** Herbs, spices and other flavourings with a kitchen measure, such as "1 tsp smoked paprika". */
-  seasonings?: string[];
+  seasonings?: Text[];
   /** What the meal really is, which can differ from what was asked. Missing on older and example meals. */
   complexity?: Complexity;
   spice?: Spice;
   /** Empty until the meal is opened or saved for the first time. */
   steps: Step[];
   /** What was asked for, to show when a changed recipe no longer fits. Missing on older meals. */
-  goal?: { ranges: Ranges; basis: Basis };
+  goal?: { ranges: Ranges; basis: Basis; health?: Health };
+  /** Points lost in the match score for everything except nutrition and health. Missing on meals by Claude. */
+  penalty?: number;
+  /** The dish from the app's own recipes, to write the steps again after a change. */
+  recipe?: { dish: string; sides: string[]; spice: Spice };
   /** The language Claude wrote it in. */
   lang?: Lang;
 }
@@ -99,5 +107,6 @@ export interface MealRequest {
   servings: number;
   complexity: Complexity;
   spice: Spice;
+  health: Health;
   settings: Settings;
 }

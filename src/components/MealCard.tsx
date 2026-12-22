@@ -2,7 +2,7 @@ import { useApp } from '../context';
 import { kcal, mealMacros } from '../domain/nutrition';
 import { MACROS, type Meal } from '../domain/types';
 import { inLang } from '../i18n';
-import { Icon, Ring, Score } from './parts';
+import { Icon, Match, Ring, Scores } from './parts';
 
 /** A meal in a list, with what goes in it. Tapping it opens the recipe. */
 export function MealCard({ meal }: { meal: Meal }) {
@@ -17,9 +17,8 @@ export function MealCard({ meal }: { meal: Meal }) {
         <div>
           <h3><button type="button" onClick={() => openMeal(meal)}>{inLang(meal.name, lang)}</button></h3>
           <p className="meal-facts"><Icon name="clock" />{meal.minutes} {t('min')} · {t(basis === 'serving' ? 'perServingShort' : 'perRecipeShort')}</p>
-          {meal.complexity && (
-            <p className="scores"><Score kind="complexity" value={meal.complexity} max={3} /><Score kind="spice" value={meal.spice ?? 0} max={3} /></p>
-          )}
+          <Scores meal={meal} />
+          <Match meal={meal} />
         </div>
         <button type="button" className="icon-button" aria-pressed={saved} aria-label={t(saved ? 'unsaveMeal' : 'saveMeal')} onClick={() => toggleSaved(meal)}>
           <Icon name="saved" filled={saved} />

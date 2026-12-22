@@ -36,7 +36,6 @@ export function PhotoSheet(props: {
         props.onSave({ id: newId(), name: info.name, per100: info.per100, kind: info.kind, wanted: true, grams: amount, thumb: props.thumb });
       }}>
         <img className="photo" src={props.image} alt={food.name} />
-        {props.planner.isExample && <p className="footnote">{t('examplePhoto')}</p>}
         <div className="card list"><FoodField planner={props.planner} value={food.name} onChange={food.change} /></div>
         {food.error && <p className="error" role="alert">{t(food.error)}</p>}
         {food.showKind && <KindField kind={food.kind} wanted onChange={food.chooseKind} />}

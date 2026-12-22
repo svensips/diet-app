@@ -1,4 +1,4 @@
-import { totalMacros } from './nutrition.js';
+import { perMacro, totalMacros } from './nutrition.js';
 import { MACROS, type Macros } from './types.js';
 
 export interface Adjustable {
@@ -15,20 +15,28 @@ export interface Adjustable {
 export function fitAmounts(items: Adjustable[], fixed: Macros, target: { min: Macros; max: Macros }, done?: (grams: number[]) => boolean): number[] {
   const grams = items.map((i) => i.grams);
   const rounded = () => grams.map(Math.round);
-  for (let round = 0; round < 400; round++) {
+  const added = totalMacros(items);
+  const now = perMacro((m) => fixed[m] + added[m]);
+  for (let round = 0; round < 200; round++) {
     if (done?.(rounded())) break;
+    let moved = 0;
     items.forEach((item, k) => {
       let top = 0;
       let bottom = 0;
-      const total = totalMacros(items.map((o, j) => ({ per100: o.per100, grams: grams[j]! })));
       for (const m of MACROS) {
         const a = item.per100[m] / 100;
-        const now = fixed[m] + total[m];
-        top += a * (Math.min(target.max[m], Math.max(target.min[m], now)) - now);
+        top += a * (Math.min(target.max[m], Math.max(target.min[m], now[m])) - now[m]);
         bottom += a * a;
       }
-      if (bottom > 0) grams[k] = Math.min(item.max, Math.max(item.min, grams[k]! + top / bottom));
+      if (bottom <= 0) return;
+      const next = Math.min(item.max, Math.max(item.min, grams[k]! + top / bottom));
+      const change = next - grams[k]!;
+      grams[k] = next;
+      moved += Math.abs(change);
+      for (const m of MACROS) now[m] += (item.per100[m] * change) / 100;
     });
+    // Nothing left to gain.
+    if (moved < 0.1) break;
   }
   return rounded();
 }

@@ -7,7 +7,7 @@ export interface DraftIngredient extends MealIngredient {
 }
 export interface MealDraft {
   ingredients: DraftIngredient[];
-  seasonings: string[];
+  seasonings: Text[];
 }
 
 export const draftOf = (meal: Meal): MealDraft => ({
