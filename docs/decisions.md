@@ -2,6 +2,16 @@
 
 Newest first. Add an entry when a choice would be hard to guess from the code.
 
+## 2026-12-22: Our own photo model goes first, for loose food only
+
+The owner wanted a model of our own next to Claude. It answers without using Claude, so it is quick and costs no usage. This replaces part of the decision below.
+
+- It only answers for loose fruit, vegetables and eggs. Cheese, bread, meat and the like usually have a label with the exact weight and nutrition, and the model cannot read. It does know those foods, so it can recognise that Claude should look.
+- It gives a name, not a weight. In a trial, a model trained on weighed plates was 22% off in weight, but only for plates under one fixed camera. The app uses the usual weight of one piece instead.
+- The nutrition comes from a table. Reading it from the photo directly was 27% off for calories and 42% for fat.
+- It answers from a chance of 0.6. In the test it was then right 97% of the time, and left 31% of loose food to Claude.
+- The first photo downloads about 46 MB. Nothing is downloaded before that, and Claude answers when it takes longer than 6 seconds.
+
 ## 2026-12-22: Photos are read by Claude, not by a model of our own
 
 A model of our own would need thousands of photos of weighed food, and a server to run it. A photo also holds no scale: how far away the camera was is unknown, so any model has to guess size. Better evidence helps more than another model. So Claude uses a scale display, a package weight, a count or an object of known size before it guesses, and the app says which one it was.

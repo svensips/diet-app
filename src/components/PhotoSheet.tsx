@@ -20,6 +20,7 @@ export function PhotoSheet(props: {
   /** Why an extra photo did not work. */
   error?: Key | undefined;
   onMore: (file: File) => void;
+  onAskClaude: () => void;
   onSave: (item: Ingredient) => void;
   onClose: () => void;
 }) {
@@ -40,7 +41,7 @@ export function PhotoSheet(props: {
   const per100 = perMacro((m) => toNumber(values[m]));
   const possible = MACROS.every((m) => per100[m] >= 0) && MACROS.reduce((sum, m) => sum + per100[m], 0) <= 101;
   const typed = Number(weight) !== result.packageGrams && count === null;
-  const source = count !== null ? t('weightFromCount', { n: count, x: result.pieces!.grams })
+  const source = result.byModel && count === null ? t('weightUsual') : count !== null ? t('weightFromCount', { n: count, x: result.pieces!.grams })
     : result.weightFrom === 'label' ? t('weightFromLabel')
       : result.weightFrom === 'scale' ? t('weightFromScale')
         : result.reference ? t('weightFromReference', { x: result.reference }) : `${t('weightFromEstimate')} ${t('weightTip')}`;
@@ -72,6 +73,12 @@ export function PhotoSheet(props: {
               if (file) props.onMore(file);
             }} />
           </label>
+        )}
+        {result.byModel && (
+          <>
+            <button type="button" className="button photo-more" onClick={props.onAskClaude}>{t('askClaude')}</button>
+            <p className="footnote">{t('byModel')}</p>
+          </>
         )}
         {props.error && <p className="error" role="alert">{t(props.error)}</p>}
         <div className="card list"><FoodField planner={props.planner} value={food.name} onChange={food.change} /></div>

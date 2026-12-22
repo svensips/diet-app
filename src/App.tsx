@@ -15,6 +15,8 @@ import { convertBasis, effective, floors, including, isNarrow, misses, perMacro 
 import type { Complexity, Spice } from './domain/levels';
 import type { Basis, Ingredient, Meal, MealRequest, Range, Ranges, Settings } from './domain/types';
 import { failureKey, inLang, rangeText, translator, type Key } from './i18n';
+import { modelFirst } from './photo/modelFirst';
+import { recogniser } from './photo/recogniser';
 import { claudePlanner } from './services/claudePlanner';
 import { examplePlanner } from './services/examplePlanner';
 import type { MealsResult } from './services/planner';
@@ -91,8 +93,8 @@ function Main({ onDelete }: { onDelete: () => void }) {
   const { lang } = settings;
   const [hasClaude, setHasClaude] = useState(IN_CLAUDE);
   const planner = useMemo(() => {
-    if (IN_CLAUDE) return hasClaude ? accountPlanner(lang, setModel) : examplePlanner;
-    return code ? claudePlanner(code, lang) : examplePlanner;
+    if (IN_CLAUDE) return hasClaude ? modelFirst(accountPlanner(lang, setModel), recogniser) : examplePlanner;
+    return code ? modelFirst(claudePlanner(code, lang), recogniser) : examplePlanner;
   }, [code, hasClaude, lang]);
 
   const store = useRef<AccountStore | null>(null);
