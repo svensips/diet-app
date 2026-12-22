@@ -22,6 +22,8 @@ export function useFood(planner: Planner, start: { name: string; info: FoodInfo 
 
   return {
     name, kind, busy, error,
+    /** The values of the food with this name, once they are known. */
+    info,
     /** Specific or generic is known once the food is. */
     showKind: info !== null,
     change(value: string, found: FoodInfo | null) {

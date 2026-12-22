@@ -9,7 +9,7 @@ export type Ask = <T extends z.ZodType>(options: {
   schema: T;
   system: string;
   content: string;
-  /** JPEG data URL. */
-  image?: string;
+  /** JPEG data URLs. */
+  images?: string[];
   maxTokens: number;
 }) => Promise<z.infer<T>>;

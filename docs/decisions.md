@@ -22,6 +22,12 @@ The owner described healthy as lean meat, slow carbs, plenty of vegetables and m
 
 The USDA database is free of rights. The Dutch NEVO table may not be changed, and its terms do not say whether it may be in a public repository.
 
+## 2026-12-22: Photos are read by Claude, not by a model of our own
+
+A model of our own would need thousands of photos of weighed food, and a server to run it. A photo also holds no scale: how far away the camera was is unknown, so any model has to guess size. Better evidence helps more than another model. So Claude uses a scale display, a package weight, a count or an object of known size before it guesses, and the app says which one it was.
+
+Photos get Claude Sonnet with medium effort, because judging size takes more thought than looking up a name. The app does what it can check itself: it multiplies pieces, and compares the calories on a label with the other values to catch misread digits.
+
 ## 2026-12-21: New weights change the steps without Claude
 
 The app wrote every amount in the steps itself, as "36 g rice", so it can find and replace them. That is instant and costs no usage. Only a different set of ingredients needs new steps. If an amount cannot be found, Claude writes the steps again as well.

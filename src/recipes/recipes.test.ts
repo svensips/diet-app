@@ -248,3 +248,11 @@ describe('changing a meal', () => {
     expect(textOf(next, 'en')).toContain('40 g peas');
   });
 });
+
+it('knows Dutch names from the supermarket', () => {
+  const names = {
+    achterham: 'ham', beenham: 'ham', spekblokjes: 'bacon', kipfiletblokjes: 'chicken', kipdijfilet: 'thigh', rundergehakt: 'beefmince', krieltjes: 'potatoes',
+    zalmfilet: 'salmon', 'magere kwark': 'quark', cherrytomaten: 'cherrytomato', basmatirijst: 'basmati', 'volkoren pasta': 'wholepasta', 'Griekse yoghurt': 'greekyoghurt',
+  };
+  expect(Object.fromEntries(Object.keys(names).map((n) => [n, findFood(n)?.id]))).toEqual(names);
+});

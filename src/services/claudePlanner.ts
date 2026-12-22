@@ -29,5 +29,5 @@ export const serverHelper = (code: string, lang: Lang): Helper => ({
       throw error;
     }
   },
-  readPhoto: (image) => post<PhotoResult>('photo', code, { image, lang }),
+  readPhoto: (images) => post<PhotoResult>('photo', code, { images, lang }),
 });

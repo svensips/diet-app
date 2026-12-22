@@ -13,11 +13,13 @@ const sampleWith = (json: Sample['json'], images = true): Sample => Object.assig
 describe('asking through the viewer’s account', () => {
   it('sends the rules, the shape and the photo, and checks the answer', async () => {
     const json = vi.fn(async (_input: string, _options?: object) => food);
-    expect(await askWithAccount(async () => sampleWith(json))({ ...options, image: 'data:image/jpeg;base64,AAAA' })).toEqual(food);
+    expect(await askWithAccount(async () => sampleWith(json))({ ...options, images: ['data:image/jpeg;base64,AA==', 'data:image/jpeg;base64,AAAA'] })).toEqual(food);
     const [prompt, sent] = json.mock.calls[0]!;
     expect(prompt).toContain('RULES');
     expect(prompt).toContain('is_food');
-    expect((sent as { images: Blob[] }).images[0]!.size).toBe(3);
+    // Only one photo is allowed here, so the newest is sent.
+    expect((sent as { images: Blob[] }).images.map((i) => i.size)).toEqual([3]);
+    expect(sent).toMatchObject({ effort: 'medium', model: expect.stringContaining('sonnet') });
   });
   it.each([
     [{ code: 'not_granted' }, 'not_allowed'],
@@ -29,7 +31,7 @@ describe('asking through the viewer’s account', () => {
   });
   it('rejects an answer with the wrong shape, and photos where they are not possible', async () => {
     await expect(askWithAccount(async () => sampleWith(async () => ({ name: 1 })))(options)).rejects.toMatchObject({ code: 'failed' });
-    await expect(askWithAccount(async () => sampleWith(async () => food, false))({ ...options, image: 'data:,' })).rejects.toMatchObject({ code: 'no_photos' });
+    await expect(askWithAccount(async () => sampleWith(async () => food, false))({ ...options, images: ['data:,'] })).rejects.toMatchObject({ code: 'no_photos' });
   });
 });
 

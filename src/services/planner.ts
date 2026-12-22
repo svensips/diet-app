@@ -11,9 +11,19 @@ export interface FoodInfo {
 }
 
 export interface PhotoResult extends FoodInfo {
+  /** Everything there is to eat in the photo. */
   packageGrams: number;
-  /** True when the weight was not readable on the package. */
-  weightGuessed: boolean;
+  /** Where the weight comes from. */
+  weightFrom: 'label' | 'scale' | 'count' | 'estimate';
+  /** Loose pieces, such as 3 onions, with the weight of one. */
+  pieces?: { count: number; grams: number };
+  /** The object in the photo that showed how large the food is. */
+  reference?: string;
+  nutritionFrom: 'label' | 'typical';
+  /** The calories on the label do not belong to the other values, so something was misread. */
+  labelDoubtful?: boolean;
+  /** Has packaging, so a photo of the label can help. */
+  packaged: boolean;
 }
 
 export type MealsResult =
@@ -36,7 +46,8 @@ export class PlannerError extends Error {
 /** What Claude can still do when there is a connection: name what the app's own list does not hold, and read photos. */
 export interface Helper {
   lookup(name: string): Promise<FoodInfo | null>;
-  readPhoto(image: string): Promise<PhotoResult>;
+  /** All photos show the same ingredient, for example its front and its label. */
+  readPhoto(images: string[]): Promise<PhotoResult>;
 }
 
 /** Everything the screens need for ingredients and meals. The recipes are the app's own. */

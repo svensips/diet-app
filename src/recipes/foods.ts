@@ -81,6 +81,8 @@ const ALIASES: Record<string, string[]> = {
   courgette: ['zucchini'], aubergine: ['eggplant'], rocket: ['arugula'], coconutmilk: ['kokosmelk'], greenbeans: ['sperzieboon', 'haricots verts', 'boontjes'],
   whitecabbage: ['kool', 'witte kool', 'cabbage'], quark: ['kwark'], lettuce: ['sla', 'ijsbergsla', 'lettuce'], kidney: ['bonen', 'beans', 'bruine bonen'],
   mushrooms: ['paddenstoelen', 'kastanjechampignons'], gouda: ['geraspte kaas', 'goudse kaas', 'cheddar'], smokedsausage: ['worst', 'sausage'], egg: ['ei', 'egg'],
+  ham: ['achterham', 'beenham', 'schouderham', 'hamblokjes', 'hamreepjes'], bacon: ['spekblokjes', 'ontbijtspek', 'katenspek'], chicken: ['kipblokjes', 'kipreepjes', 'kipfiletblokjes'],
+  wholepasta: ['volkoren pasta', 'volkoren spaghetti', 'volkoren penne', 'volkoren macaroni'], thigh: ['kipdijfilet', 'kipdij'], beefmince: ['tartaar'], potatoes: ['krieltjes', 'aardappel'], cherrytomato: ['snoeptomaten', 'kerstomaten'],
 };
 
 export const clean = (s: string) => s.trim().toLocaleLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
