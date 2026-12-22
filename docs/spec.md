@@ -41,8 +41,22 @@ The app looks like a native iPhone app: system font and colours, large titles, g
 1. Take a photo or pick one from the phone.
 2. A pop-up shows the photo, the recognised name and an amount slider.
 3. The slider runs from 0 on the left to the package weight on the right. Claude reads that weight from the label, or guesses it and marks it as a guess. The slider starts at that full weight, and follows it when you correct the weight before moving the slider.
-4. You can change the weight on the right, the name, and the amount to use.
-5. The ingredient is added only when you confirm. A 1 kg ham can go in as 150 g.
+4. A line under the slider says where the weight comes from (see below). Loose pieces have a counter, so a wrong count is one tap to fix.
+5. The nutrition per 100 g is shown as read from the label or as usual values, and can be changed.
+6. You can change the weight on the right, the name, and the amount to use.
+7. A second and third photo can be added, for example of the label. Claude then reads all of them together. When there is a package but no readable label, the app asks for one.
+8. The ingredient is added only when you confirm. A 1 kg ham can go in as 150 g.
+
+Claude takes the weight from the first of these that works:
+
+| Source | How |
+| --- | --- |
+| Kitchen scale | Reads the display |
+| Package | Reads the net or drained weight |
+| Pieces | Counts them. The app multiplies by the usual weight of one |
+| Estimate | Judges the size, next to a bank card, fork, plate or hand when there is one |
+
+If the calories on a label do not belong to the carbs, fat and protein that were read, the app asks you to check them.
 
 ### Telling ingredients apart
 
@@ -192,7 +206,7 @@ The later iPhone app can reuse this app instead of starting over. Capacitor pack
 | Request | The app sends | Claude returns |
 | --- | --- | --- |
 | Look up ingredient | A typed name | Specific or generic, and nutrition per 100 g |
-| Read photo | The photo, made smaller on the phone first | Name, package weight, whether the weight was read or guessed, specific or generic, and nutrition per 100 g |
+| Read photo | One to three photos, made smaller on the phone first | Name, weight and where it comes from, specific or generic, and nutrition per 100 g and where it comes from |
 | Create meals | Wanted and unwanted ingredients, and the three ranges | Meals with ingredients, weights and nutrition |
 | Write steps | One meal with its final weights | The cooking steps |
 

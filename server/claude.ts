@@ -47,7 +47,7 @@ function checkStop(reason: string | null) {
 }
 
 export const claudeWith = (client: Anthropic): Claude => ({
-  ask: ({ schema, system, content, image, maxTokens }) => guard(async () => {
+  ask: ({ schema, system, content, images = [], maxTokens }) => guard(async () => {
     const message = await client.beta.messages.stream({
       ...COMMON,
       max_tokens: maxTokens,
@@ -55,11 +55,12 @@ export const claudeWith = (client: Anthropic): Claude => ({
       messages: [{
         role: 'user',
         content: [
-          ...(image ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: image.slice(image.indexOf(',') + 1) } }] : []),
+          ...images.map((image) => ({ type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: image.slice(image.indexOf(',') + 1) } })),
           { type: 'text', text: content },
         ],
       }],
-      output_config: { effort: 'low', format: betaZodOutputFormat(schema) },
+      // Judging size and weight from a photo takes more thought than a name.
+      output_config: { effort: images.length ? 'medium' : 'low', format: betaZodOutputFormat(schema) },
     }).finalMessage();
     checkStop(message.stop_reason);
     if (!message.parsed_output) throw new PlannerError('failed');

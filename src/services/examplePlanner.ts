@@ -170,7 +170,7 @@ export const examplePlanner: Planner = {
   async readPhoto() {
     await pause(700);
     const ham = food('ham');
-    return { name: ham.name, kind: ham.kind, per100: ham.per100, packageGrams: 1000, weightGuessed: true };
+    return { name: ham.name, kind: ham.kind, per100: ham.per100, packageGrams: 1000, weightFrom: 'estimate', nutritionFrom: 'typical', packaged: true };
   },
   async createMeals(request, onMeal) {
     await pause(500);

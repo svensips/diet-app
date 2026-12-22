@@ -29,18 +29,22 @@ function codeOf(error: unknown): ErrorCode {
   }
 }
 
+/** The tier answers instead when the viewer's plan does not have the model. */
+const NORMAL = { model: 'claude-sonnet-5-6', modelTier: 'default' } as const;
+
 /** Asks Claude on the account of whoever has the page open. */
-export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async ({ schema, system, content, image }) => {
+export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async ({ schema, system, content, images = [] }) => {
   const sample = await load();
   if (!sample) throw new PlannerError('not_allowed');
-  if (image && !(await sample.limits().catch(() => null))?.images) throw new PlannerError('no_photos');
+  const allowed = images.length ? (await sample.limits().catch(() => null))?.images?.maxCount ?? 0 : 0;
+  if (images.length && !allowed) throw new PlannerError('no_photos');
   let reply: unknown;
   try {
     reply = await sample.json(
       `${system}\n\nReply with only one JSON value that matches this JSON Schema:\n${JSON.stringify(z.toJSONSchema(schema))}\n\n${content}`,
       {
-        ...(image ? { images: [toBlob(image)] } : {}),
-        effort: 'low',
+        // Judging size and weight from a photo takes more thought than a name. The newest photo matters most.
+        ...(images.length ? { images: images.slice(-allowed).map(toBlob), ...NORMAL, effort: 'medium' as const } : { effort: 'low' as const }),
         // The same ingredient has the same values tomorrow.
         cache: { gcTime: DAY },
       },
@@ -53,8 +57,6 @@ export const askWithAccount = (load: () => Promise<Sample | null>): Ask => async
   return parsed.data;
 };
 
-/** The tier answers instead when the viewer's plan does not have the model. */
-const NORMAL = { model: 'claude-sonnet-5-6', modelTier: 'default' } as const;
 const FASTEST = { model: 'claude-haiku-5-5', modelTier: 'quick' } as const;
 
 /** Lets Claude write on the account of whoever has the page open. */
@@ -91,7 +93,7 @@ export function accountPlanner(lang: Lang, onModel?: (model: string | null) => v
         throw error;
       }
     },
-    readPhoto: (image) => readPhoto(ask, { image, lang }),
+    readPhoto: (images) => readPhoto(ask, { images, lang }),
     createMeals: (request, onMeal, signal, onNames) => createMeals(write, request, onMeal, signal, onNames),
     writeSteps: (meal, settings, onSteps) => writeSteps(write, stepsRequest(meal, settings), onSteps),
   };

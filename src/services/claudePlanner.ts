@@ -32,7 +32,7 @@ export const claudePlanner = (code: string, lang: Lang): Planner => ({
       throw error;
     }
   },
-  readPhoto: (image) => post<PhotoResult>('photo', code, { image, lang }),
+  readPhoto: (images) => post<PhotoResult>('photo', code, { images, lang }),
   async createMeals(request, onMeal) {
     const result = await post<MealsResult>('meals', code, {
       ...request,

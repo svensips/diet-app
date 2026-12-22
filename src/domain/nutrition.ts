@@ -17,6 +17,12 @@ export const totalMacros = (items: { grams: number; per100: Macros }[]): Macros 
 
 export const kcal = (macros: Macros): number => MACROS.reduce((sum, m) => sum + macros[m] * KCAL[m], 0);
 
+/**
+ * Whether the calories on a label belong to these amounts. A misread digit usually breaks this.
+ * Fibre and alcohol also hold calories, so some difference is normal.
+ */
+export const fitsLabel = (per100: Macros, labelKcal: number) => Math.abs(kcal(per100) - labelKcal) <= Math.max(15, labelKcal * 0.2);
+
 export const rangeOf = (grams: number) => Math.floor(grams / STEP + EPS);
 export const low = (range: Range) => range.from * STEP;
 export const high = (range: Range) => (range.to === null ? Infinity : range.to * STEP);

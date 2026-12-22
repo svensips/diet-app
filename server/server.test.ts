@@ -214,11 +214,30 @@ describe('ingredients', () => {
     await expect(lookup(reply({ ...food, is_food: false }), { name: 'steen', lang: 'nl' })).rejects.toMatchObject({ code: 'not_food' });
     await expect(lookup(reply({ ...food, per100: { carbs: 90, fat: 90, protein: 0 } }), { name: 'x', lang: 'nl' })).rejects.toMatchObject({ code: 'failed' });
   });
+  const seen = (patch = {}) => ({
+    ...food, nutrition_from: 'typical', label_kcal: null, packaged: false, weight_from: 'estimate',
+    piece_count: null, piece_grams: null, size_reference: null, grams: 300, ...patch,
+  });
+  const read = (patch: object) => readPhoto(reply(seen(patch)), { images: ['data:image/jpeg;base64,AAAA'], lang: 'nl' });
+  it('multiplies counted pieces itself', async () => {
+    expect(await read({ weight_from: 'count', piece_count: 3, piece_grams: 52, grams: 999 })).toMatchObject({ packageGrams: 156, pieces: { count: 3, grams: 52 }, weightFrom: 'count' });
+    const unclear = await read({ weight_from: 'count' });
+    expect(unclear).toMatchObject({ packageGrams: 300, weightFrom: 'estimate' });
+    expect(unclear.pieces).toBeUndefined();
+  });
+  it('names the size reference, and doubts a label whose calories do not match', async () => {
+    expect((await read({ size_reference: ' vork ' })).reference).toBe('vork');
+    expect((await read({ size_reference: 'vork', weight_from: 'label' })).reference).toBeUndefined();
+    // 13 g of fat and 20 g of protein are 197 kcal.
+    expect((await read({ nutrition_from: 'label', label_kcal: 200 })).labelDoubtful).toBeUndefined();
+    expect((await read({ nutrition_from: 'label', label_kcal: 97 })).labelDoubtful).toBe(true);
+    await expect(read({ grams: 0 })).rejects.toMatchObject({ code: 'failed' });
+  });
   it('sends the photo as an image and returns the weight', async () => {
-    const ask = reply({ ...food, package_grams: 999.6, weight_guessed: true });
-    expect(await readPhoto(ask, { image: 'data:image/jpeg;base64,AAAA', lang: 'nl' })).toMatchObject({ packageGrams: 1000, weightGuessed: true });
+    const ask = reply(seen({ grams: 999.6 }));
+    expect(await readPhoto(ask, { images: ['data:image/jpeg;base64,AAAA'], lang: 'nl' })).toMatchObject({ packageGrams: 1000, weightFrom: 'estimate', nutritionFrom: 'typical' });
     expect(JSON.stringify(ask.mock.calls[0])).toContain('base64,AAAA');
-    expect(PhotoRequest.safeParse({ image: 'https://example.com/a.jpg', lang: 'nl' }).success).toBe(false);
+    expect(PhotoRequest.safeParse({ images: ['https://example.com/a.jpg'], lang: 'nl' }).success).toBe(false);
   });
 });
 
