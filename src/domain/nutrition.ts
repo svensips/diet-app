@@ -53,6 +53,14 @@ export function floors(ingredients: Ingredient[], basis: Basis, servings: number
   return perMacro((m) => rangeOf(total[m] / divisor(basis, servings)));
 }
 
+/** The one or two wanted ingredients that hold most of a nutrient, to explain the floor. */
+export function mainSources(ingredients: Ingredient[], m: Macro): Ingredient[] {
+  const wanted = ingredients.filter((i) => i.wanted);
+  const total = totalMacros(wanted)[m];
+  const share = (i: Ingredient) => (i.per100[m] * i.grams) / 100 / total;
+  return total > 0 ? wanted.filter((i) => share(i) >= 0.15).sort((a, b) => share(b) - share(a)).slice(0, 2) : [];
+}
+
 /** The user's own choice, raised to the floor where the ingredients need it. */
 export const effective = (choice: Ranges, floor: Record<Macro, number>): Ranges => perMacro((m) => {
   const { from, to } = choice[m];

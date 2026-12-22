@@ -40,7 +40,7 @@ The app looks like a native iPhone app: system font and colours, large titles, g
 
 1. Take a photo or pick one from the phone.
 2. A pop-up shows the photo, the recognised name and an amount slider.
-3. The slider runs from 0 on the left to the package weight on the right. Claude reads that weight from the label, or guesses it and marks it as a guess.
+3. The slider runs from 0 on the left to the package weight on the right. Claude reads that weight from the label, or guesses it and marks it as a guess. The slider starts at that full weight, and follows it when you correct the weight before moving the slider.
 4. You can change the weight on the right, the name, and the amount to use.
 5. The ingredient is added only when you confirm. A 1 kg ham can go in as 150 g.
 
@@ -60,11 +60,20 @@ Unwanted ingredients have no amount and do not move the sliders. They are a pref
 ### Meals and cooking
 
 - Create meals returns the number of meals chosen in Settings, three by default. They appear one by one, as soon as each is ready. Until then the app counts the seconds and shows the name of each meal that is being written. The top result is the one Claude recommends most.
-- Each meal is a box with its name, calories, carbs, fat and protein, its scores for complexity and spiciness, and a small save button.
-- Opening a box shows all ingredients with amounts at once, followed by the herbs and seasoning with a kitchen measure. The recipe steps are written the first time a meal is opened or saved, and appear one by one.
+- Each meal is a box with its name, calories, carbs, fat and protein, its scores for complexity and spiciness, its ingredients with amounts, and a small save button.
+- Tapping a box opens the recipe on a page of its own, with the nutrition, the ingredients, the herbs and seasoning with a kitchen measure, and the steps. The steps are written the first time a meal is opened or saved, and appear one by one. The back button returns to the same place in the list.
 - The recipe shows one active step at a time. Completing a step moves you to the next, and a step with a waiting time has a timer.
 - Your place in a recipe is kept if you leave and come back.
 - If you change ingredients or sliders afterwards, the old meals stay but are marked as out of date.
+
+### Changing a recipe
+
+Change on the recipe page makes the ingredients editable. You can set another weight, take an ingredient or seasoning out, or add an ingredient, which Claude looks up.
+
+- Calories and nutrients follow every change, and stay in view. They turn red when the recipe leaves the ranges it was made for.
+- After Done, new weights are put in the existing steps right away. When something was added or taken out, Claude writes the steps again.
+- Cancel drops the changes. After Done there is a short time to undo.
+- A changed recipe can be saved. If it was saved already, the saved copy changes too.
 
 ### Complexity and spiciness
 
@@ -120,6 +129,7 @@ Calories do follow from the three nutrients: carbs and protein give 4 kcal per g
 - Each slider moves in steps of 5 g: 0–5, 5–10, 10–15 and so on. A range starts 5 g wide.
 - The scale ends at 150 g for carbs and 100 g for fat and protein. It grows if your ingredients need more.
 - Your wanted ingredients set a minimum for each slider. If they contain 23 g of protein, the protein slider cannot start below 20 g.
+- The part below that minimum is striped and has a lock. A line under the slider names the lowest amount and the one or two ingredients that cause it, and stands out when you try to go lower.
 - Adding an ingredient raises a slider only if it is below the new minimum.
 - Removing an ingredient puts the slider back at your own last choice, or at the new minimum if that is higher.
 

@@ -87,7 +87,7 @@ export function Cooking({ meal }: { meal: Meal }) {
 
   return (
     <div className="cooking">
-      <h4>{t('steps')} {ready && <small>{done < total ? t('stepOf', { a: done + 1, b: total }) : t('finished')}</small>}</h4>
+      <h2>{t('steps')} {ready && <small>{done < total ? t('stepOf', { a: done + 1, b: total }) : t('finished')}</small>}</h2>
       {ready && <div className="bar" aria-hidden="true"><span style={{ width: `${(done / total) * 100}%` }} /></div>}
       <ol>
         {steps.map((step, i) => {

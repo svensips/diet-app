@@ -33,6 +33,8 @@ export function RangeSlider(props: {
   range: Range;
   /** Lowest step allowed. */
   floor: number;
+  /** Why it cannot go lower. */
+  floorText: string | null;
   /** Last step on the scale. Past it is one more stop: no maximum. */
   end: number;
   onChange: (range: Range) => void;
@@ -45,6 +47,9 @@ export function RangeSlider(props: {
   const drag = useRef<Drag | null>(null);
   const timer = useRef(0);
   const lastTap = useRef(0);
+  /** The finger pulls below the floor. */
+  const [blocked, setBlocked] = useState(false);
+  const noteId = `${props.id}-floor`;
   const [mode, setMode] = useState<Part | 'pull' | null>(null);
 
   const stops = end + 1;
@@ -107,7 +112,9 @@ export function RangeSlider(props: {
       d.part = dx > 0 ? 'to' : 'from';
       setMode(d.part);
     }
-    change(moved(d.part, d.start, Math.round(dx / pixelsPerStep())));
+    const by = Math.round(dx / pixelsPerStep());
+    setBlocked(d.part !== 'to' && floor > 0 && d.start.from + by < floor);
+    change(moved(d.part, d.start, by));
   }
 
   function finish(cancelled: boolean) {
@@ -116,6 +123,7 @@ export function RangeSlider(props: {
     clearTimeout(timer.current);
     drag.current = null;
     setMode(null);
+    setBlocked(false);
     if (cancelled) return;
     if (d.part === 'pull') return props.onHold();
     if (d.part !== null) return;
@@ -152,19 +160,22 @@ export function RangeSlider(props: {
   const aria = (part: Part) => ({
     role: 'slider', tabIndex: 0, onKeyDown: keys(part),
     'aria-label': part === 'whole' ? props.label : `${props.label}, ${t(part === 'from' ? 'lowest' : 'highest')}`,
+    'aria-describedby': props.floorText ? noteId : undefined,
     'aria-valuemin': floor * 5, 'aria-valuemax': end * 5,
     'aria-valuenow': Math.min(end, part === 'to' ? upper : range.from) * 5, 'aria-valuetext': rangeText(range, t),
   });
 
   return (
-    <div ref={track} id={props.id} className={`range${mode ? ' active' : ''}${mode === 'pull' ? ' pull' : ''}`}
+    <>
+    <div ref={track} id={props.id} className={`range${mode ? ' active' : ''}${mode === 'pull' ? ' pull' : ''}${blocked ? ' blocked' : ''}`}
       style={{ '--from': at(range.from), '--to': at(upper), '--floor': at(floor) } as CSSProperties}
       onPointerDown={down} onPointerMove={move} onPointerUp={() => finish(false)} onPointerCancel={() => finish(true)}
       onContextMenu={(e) => e.preventDefault()}>
       <i className="range-track" />
       <i className="range-below" />
-      {floor > 0 && <i className="range-floor" />}
       <i className="range-fill" />
+      {floor > 0 && <i className="range-floor" />}
+      {floor > 0 && <span className="range-lock"><Icon name="lock" /></span>}
       {split ? (
         <>
           <span className="handle from" {...aria('from')} />
@@ -176,5 +187,7 @@ export function RangeSlider(props: {
         </span>
       )}
     </div>
+    {props.floorText && <p id={noteId} className={`floor-text${blocked ? ' blocked' : ''}`}>{props.floorText}</p>}
+    </>
   );
 }

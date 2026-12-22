@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useApp } from '../context';
 import { DEFAULT_RANGES } from '../domain/defaults';
-import { convertBasis, high, isAny, isNarrow, kcalRange, low, perMacro, scaleEnd, withWidth } from '../domain/nutrition';
-import { MACROS, type Basis, type Macro, type Range, type Ranges } from '../domain/types';
+import { convertBasis, high, isAny, isNarrow, kcalRange, low, mainSources, perMacro, scaleEnd, withWidth } from '../domain/nutrition';
+import { MACROS, type Basis, type Ingredient, type Macro, type Range, type Ranges } from '../domain/types';
 import type { Complexity, Spice } from '../domain/levels';
-import { rangeText } from '../i18n';
+import { inLang, rangeText } from '../i18n';
 import { Counter, Levels, Ring, Score, Section, Segmented } from './parts';
 import { RangeSlider } from './RangeSlider';
 
@@ -15,6 +15,7 @@ const ANY = 'any';
 export function Sliders(props: {
   ranges: Ranges;
   floor: Record<Macro, number>;
+  ingredients: Ingredient[];
   basis: Basis;
   servings: number;
   complexity: Complexity;
@@ -29,7 +30,7 @@ export function Sliders(props: {
   onComplexity: (value: Complexity) => void;
   onSpice: (value: Spice) => void;
 }) {
-  const { t } = useApp();
+  const { t, lang } = useApp();
   const { ranges, floor, basis, servings } = props;
   const [choosing, setChoosing] = useState<Macro | null>(null);
   const [from, to] = kcalRange(ranges);
@@ -64,7 +65,9 @@ export function Sliders(props: {
                 <button type="button" aria-expanded={choosing === m} aria-controls={`width-${m}`} aria-label={`${t(m)}: ${rangeText(ranges[m], t)}. ${t('width')}`}
                   onClick={() => setChoosing(choosing === m ? null : m)}><b>{rangeText(ranges[m], t)}</b></button>
               </div>
-              <RangeSlider id={`slider-${m}`} label={t(m)} range={ranges[m]} floor={floor[m]} end={scaleEnd(m, basis, servings, floor[m], ranges[m])}
+              <RangeSlider id={`slider-${m}`} label={t(m)} range={ranges[m]} floor={floor[m]}
+                floorText={floor[m] ? t('floorNote', { x: floor[m] * 5, names: mainSources(props.ingredients, m).map((i) => inLang(i.name, lang)).join(` ${t('and')} `) }) : null}
+                end={scaleEnd(m, basis, servings, floor[m], ranges[m])}
                 onChange={(range) => props.onRange(m, range)} onHold={() => setChoosing(m)} />
               <div id={`width-${m}`} hidden={choosing !== m} className="widths">
                 {choosing === m && (
@@ -76,7 +79,6 @@ export function Sliders(props: {
             </div>
           ))}
           {props.tip && MACROS.every((m) => isNarrow(ranges[m])) && <p className="footnote floor-note">{t('widthTip')}</p>}
-          {MACROS.some((m) => floor[m] > 0) && <p className="footnote floor-note">{t('floorNote')}</p>}
           <Segmented hideLabel label={t('per')} value={basis} onChange={props.onBasis}
             options={[{ value: 'serving', label: t('perServing') }, { value: 'recipe', label: t('perRecipe') }]} />
           <Counter label={t('servings')} value={servings} min={1} max={8} onChange={props.onServings} />

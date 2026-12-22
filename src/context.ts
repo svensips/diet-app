@@ -14,6 +14,8 @@ export interface AppContext {
   settings: Settings;
   isSaved: (id: string) => boolean;
   toggleSaved: (meal: Meal) => void;
+  /** Shows the recipe on its own page. */
+  openMeal: (meal: Meal) => void;
   drafts: Record<string, Draft>;
   /** Has the steps written if the meal has none yet. */
   needSteps: (meal: Meal) => void;
